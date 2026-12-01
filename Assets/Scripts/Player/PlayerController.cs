@@ -108,7 +108,6 @@ public class PlayerController : MonoBehaviour
         Gizmos.DrawWireSphere(checkPos, groundCheckRadius);
     }
 
-
     private void ApplyMovement()
     {
         float currentSpeed = moveSpeed * ExternalSpeedMultiplier;
