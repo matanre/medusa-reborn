@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: 80eb61a51b865034da5ea64869d463d4, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _ENVIRONMENTREFLECTIONS_OFF
   m_InvalidKeywords:
   - BAKERY_BICUBIC
   - BAKERY_LMSPEC
@@ -170,7 +171,7 @@ Material:
     - _DetailNormalMapScale: 0
     - _DstBlend: 0
     - _EmissionIntensity: 0
-    - _EnvironmentReflections: 1
+    - _EnvironmentReflections: 0
     - _GlossMapScale: 1
     - _Glossiness: 0.169
     - _GlossyReflections: 1
