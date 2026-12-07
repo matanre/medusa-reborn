@@ -22,15 +22,17 @@ namespace Assets.Scripts.Player
 		public bool cursorLocked = true;
 		public bool cursorInputForLook = true;
 
+        private bool _crawlToggleRequested;
+
 #if ENABLE_INPUT_SYSTEM
-		public void OnMove(InputValue value)
+        public void OnMove(InputValue value)
 		{
 			MoveInput(value.Get<Vector2>());
 		}
 
 		public void OnLook(InputValue value)
 		{
-			if(cursorInputForLook)
+			if (cursorInputForLook)
 			{
 				lookFromTouch = false;
 				LookInput(value.Get<Vector2>());
@@ -42,9 +44,17 @@ namespace Assets.Scripts.Player
 			JumpInput(value.isPressed);
 		}
 
-		public void OnCrouch(InputValue value) // NOTE: the Crouch action was renamed to Crawl
+        public void OnCrouch(InputValue value)
         {
-            CrawlInput(value.isPressed);
+			if (value.isPressed)
+                _crawlToggleRequested = true;
+        }
+
+        public bool ConsumeCrawlRequest()
+        {
+            bool requested = _crawlToggleRequested;
+            _crawlToggleRequested = false;
+            return requested;
         }
 
         public void OnSprint(InputValue value)

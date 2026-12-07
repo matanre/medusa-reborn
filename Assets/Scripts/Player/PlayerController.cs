@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 #endif
 
 
-namespace StarterAssets
+namespace Assets.Scripts.Player
 {
     [RequireComponent(typeof(CharacterController))]
 #if ENABLE_INPUT_SYSTEM
@@ -96,7 +96,9 @@ namespace StarterAssets
 
         public bool IsPushing => _pushBehavior != null &&
             _pushBehavior.isActiveAndEnabled && _pushBehavior.IsPushing;
+        public bool CanPush => Grounded && !IsCrawling;
         public bool IsCrawling => _crawlBehavior != null && _crawlBehavior.IsCrawling;
+        public bool CanCrawl => Grounded && !IsPushing;
 
 #if ENABLE_INPUT_SYSTEM
         private PlayerInput _playerInput;
@@ -152,12 +154,16 @@ namespace StarterAssets
 
         private void Update()
         {
-
             GroundedCheck();
+            
             if (_pushBehavior != null)
                 _pushBehavior.RefreshState(GetMoveDirection(), Grounded);
-            if (_crawlBehavior != null)
-                _crawlBehavior.UpdateCrawl(_input.crawl, Grounded, IsPushing);
+
+            if (_input.ConsumeCrawlRequest() && _crawlBehavior != null)
+            {
+                _crawlBehavior.ToggleCrawl(Grounded, IsPushing, _input.sprint);
+            }
+
             JumpAndGravity();
             Move();
         }
@@ -210,7 +216,7 @@ namespace StarterAssets
         {
             // set target speed based on move speed, sprint speed and if sprint is pressed
             float targetSpeed = _input.sprint ? SprintSpeed : MoveSpeed;
-            if (IsCrawling) targetSpeed = MoveSpeed * _crawlBehavior.crawlSpeedMultiplier;
+            if (IsCrawling) targetSpeed = MoveSpeed * _crawlBehavior.SpeedMultiplier;
             else if (IsPushing) targetSpeed = MoveSpeed * _pushBehavior.pushSpeedMultiplier;
 
             // a simplistic acceleration and deceleration designed to be easy to remove, replace, or iterate upon
