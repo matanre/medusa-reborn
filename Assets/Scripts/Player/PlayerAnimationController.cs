@@ -1,0 +1,83 @@
+using UnityEngine;
+using StarterAssets;
+
+namespace Assets.Scripts.Player
+{
+    [RequireComponent(typeof(Animator), typeof(PlayerController), typeof(CharacterController))]
+    public class PlayerAnimationController : MonoBehaviour
+    {
+        [Header("Animation Audio")]
+        public AudioClip LandingAudioClip;
+        public AudioClip[] FootstepAudioClips;
+        [Range(0, 1)] public float FootstepAudioVolume = 0.5f;
+
+        private Animator _animator;
+        private PlayerController _controller;
+        private CharacterController _characterController;
+        private float _animationBlend;
+
+        private int _animIDSpeed;
+        private int _animIDGrounded;
+        private int _animIDJump;
+        private int _animIDFreeFall;
+        private int _animIDMotionSpeed;
+        private int _animIDPushing;
+        private int _animIDCrawling;
+        private int _animIDStoneGaze;
+        private int _animIDLeverPull;
+
+        private void Awake()
+        {
+            _animator = GetComponent<Animator>();
+            _controller = GetComponent<PlayerController>();
+            _characterController = GetComponent<CharacterController>();
+            AssignAnimationIDs();
+        }
+
+        private void AssignAnimationIDs()
+        {
+            _animIDSpeed = Animator.StringToHash("Speed");
+            _animIDGrounded = Animator.StringToHash("Grounded");
+            _animIDJump = Animator.StringToHash("Jump");
+            _animIDFreeFall = Animator.StringToHash("FreeFall");
+            _animIDMotionSpeed = Animator.StringToHash("MotionSpeed");
+            _animIDPushing = Animator.StringToHash("Pushing");
+            _animIDCrawling = Animator.StringToHash("Crawling");
+
+            // Reserved for future gameplay interactions.
+            _animIDStoneGaze = Animator.StringToHash("StoneGaze");
+            _animIDLeverPull = Animator.StringToHash("PullLever");
+        }
+
+        private void LateUpdate()
+        {
+            _animationBlend = Mathf.Lerp(_animationBlend, _controller.TargetSpeed,
+                Time.deltaTime * _controller.SpeedChangeRate);
+            if (_animationBlend < 0.01f) _animationBlend = 0f;
+
+            _animator.SetFloat(_animIDSpeed, _animationBlend);
+            _animator.SetFloat(_animIDMotionSpeed, _controller.MotionSpeed);
+            _animator.SetBool(_animIDGrounded, _controller.Grounded);
+            _animator.SetBool(_animIDJump, _controller.IsJumping);
+            _animator.SetBool(_animIDFreeFall, _controller.IsFreeFalling);
+            _animator.SetBool(_animIDPushing, _controller.IsPushing);
+            _animator.SetBool(_animIDCrawling, _controller.IsCrawling);
+        }
+
+        private void OnFootstep(AnimationEvent animationEvent)
+        {
+            if (animationEvent.animatorClipInfo.weight <= 0.5f ||
+                FootstepAudioClips == null || FootstepAudioClips.Length == 0) return;
+
+            var clip = FootstepAudioClips[Random.Range(0, FootstepAudioClips.Length)];
+            if (clip != null)
+                AudioSource.PlayClipAtPoint(clip, transform.TransformPoint(_characterController.center), FootstepAudioVolume);
+        }
+
+        private void OnLand(AnimationEvent animationEvent)
+        {
+            if (animationEvent.animatorClipInfo.weight > 0.5f && LandingAudioClip != null)
+                AudioSource.PlayClipAtPoint(LandingAudioClip, transform.TransformPoint(_characterController.center), FootstepAudioVolume);
+        }
+    }
+}

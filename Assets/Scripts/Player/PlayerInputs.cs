@@ -12,6 +12,7 @@ namespace Assets.Scripts.Player
 		public Vector2 look;
 		public bool jump;
 		public bool sprint;
+        public bool crawl;
 
 		[Header("Movement Settings")]
 		public bool analogMovement;
@@ -41,7 +42,12 @@ namespace Assets.Scripts.Player
 			JumpInput(value.isPressed);
 		}
 
-		public void OnSprint(InputValue value)
+		public void OnCrouch(InputValue value) // NOTE: the Crouch action was renamed to Crawl
+        {
+            CrawlInput(value.isPressed);
+        }
+
+        public void OnSprint(InputValue value)
 		{
 			SprintInput(value.isPressed);
 		}
@@ -63,7 +69,12 @@ namespace Assets.Scripts.Player
 			jump = newJumpState;
 		}
 
-		public void SprintInput(bool newSprintState)
+		public void CrawlInput(bool newCrawlState)
+        {
+            crawl = newCrawlState;
+        }
+
+        public void SprintInput(bool newSprintState)
 		{
 			sprint = newSprintState;
 		}

@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 
-namespace Assets.Scripts.Player
+namespace Assets.Scripts.Player.OLD
 {
 	public class RigidBodyPush : MonoBehaviour
 	{
