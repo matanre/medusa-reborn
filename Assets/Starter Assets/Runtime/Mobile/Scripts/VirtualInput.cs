@@ -1,4 +1,4 @@
-using StarterAssets;
+using Assets.Scripts.Player;
 using UnityEngine;
 
 namespace StarterAssets
@@ -6,7 +6,7 @@ namespace StarterAssets
     public class VirtualInput : MonoBehaviour
     {
         [Header("Output")]
-        public StarterAssetsInputs StarterAssetsInputs;
+        public PlayerInputs StarterAssetsInputs;
 
         public void VirtualMoveInput(Vector2 virtualMoveDirection)
         {

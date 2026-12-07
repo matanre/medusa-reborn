@@ -1,8 +1,8 @@
 ﻿using UnityEngine;
 
-namespace StarterAssets
+namespace Assets.Scripts.Player
 {
-	public class BasicRigidBodyPush : MonoBehaviour
+	public class RigidBodyPush : MonoBehaviour
 	{
 		public LayerMask pushLayers;
 		public bool canPush;
