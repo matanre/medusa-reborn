@@ -96,9 +96,9 @@ namespace Assets.Scripts.Player
 
         public bool IsPushing => _pushBehavior != null &&
             _pushBehavior.isActiveAndEnabled && _pushBehavior.IsPushing;
-        public bool CanPush => Grounded && !IsCrawling;
+        public bool CanPush => Grounded && !IsCrawling && !_input.sprint;
         public bool IsCrawling => _crawlBehavior != null && _crawlBehavior.IsCrawling;
-        public bool CanCrawl => Grounded && !IsPushing;
+        public bool CanCrawl => Grounded && !IsPushing && !_input.sprint;
 
 #if ENABLE_INPUT_SYSTEM
         private PlayerInput _playerInput;
@@ -156,13 +156,21 @@ namespace Assets.Scripts.Player
         {
             GroundedCheck();
             
-            if (_pushBehavior != null)
-                _pushBehavior.RefreshState(GetMoveDirection(), Grounded);
-
-            if (_input.ConsumeCrawlRequest() && _crawlBehavior != null)
+            bool crawlRequested = _input.ConsumeCrawlRequest();
+            if (IsPushing)
             {
-                _crawlBehavior.ToggleCrawl(Grounded, IsPushing, _input.sprint);
+                _pushBehavior.TickPush(GetMoveDirection(), Grounded && !_input.sprint);
+                TargetSpeed = 0f;
+                MotionSpeed = 1f;
+                _speed = 0f;
+                _verticalVelocity = -2f;
+                IsJumping = false;
+                IsFreeFalling = false;
+                return;
             }
+
+            if (crawlRequested && _crawlBehavior != null)
+                _crawlBehavior.ToggleCrawl(Grounded, IsPushing, _input.sprint);
 
             JumpAndGravity();
             Move();
@@ -217,7 +225,7 @@ namespace Assets.Scripts.Player
             // set target speed based on move speed, sprint speed and if sprint is pressed
             float targetSpeed = _input.sprint ? SprintSpeed : MoveSpeed;
             if (IsCrawling) targetSpeed = MoveSpeed * _crawlBehavior.SpeedMultiplier;
-            else if (IsPushing) targetSpeed = MoveSpeed * _pushBehavior.pushSpeedMultiplier;
+
 
             // a simplistic acceleration and deceleration designed to be easy to remove, replace, or iterate upon
 
@@ -272,7 +280,7 @@ namespace Assets.Scripts.Player
 
             if (IsCrawling || IsPushing) _speed = Mathf.Min(_speed, targetSpeed);
             if (_pushBehavior != null)
-                _pushBehavior.BeginMovement(GetMoveDirection(), Grounded && _verticalVelocity <= 0f && !IsCrawling);
+                _pushBehavior.BeginMovement(GetMoveDirection(), CanCrawl && _verticalVelocity <= 0f);
 
             // move the player
             _controller.Move(targetDirection.normalized * (_speed * Time.deltaTime) +

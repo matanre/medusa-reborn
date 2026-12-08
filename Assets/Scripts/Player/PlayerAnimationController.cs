@@ -1,5 +1,5 @@
 using UnityEngine;
-using StarterAssets;
+
 
 namespace Assets.Scripts.Player
 {
@@ -47,6 +47,22 @@ namespace Assets.Scripts.Player
             // Reserved for future gameplay interactions.
             _animIDStoneGaze = Animator.StringToHash("StoneGaze");
             _animIDLeverPull = Animator.StringToHash("PullLever");
+        }
+
+        [Header("Push Animation")]
+        [SerializeField] private string pushStatePath = "Base Layer.Push";
+
+        public bool TryGetPushProgress(out float progress)
+        {
+            int hash = Animator.StringToHash(pushStatePath);
+            var state = _animator.GetCurrentAnimatorStateInfo(0);
+            if (_animator.IsInTransition(0))
+            {
+                var next = _animator.GetNextAnimatorStateInfo(0);
+                if (next.fullPathHash == hash) state = next;
+            }
+            progress = state.normalizedTime;
+            return state.fullPathHash == hash;
         }
 
         private void LateUpdate()

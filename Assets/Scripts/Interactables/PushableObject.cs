@@ -1,41 +1,74 @@
 using UnityEngine;
 
-[RequireComponent(typeof(Rigidbody))]
+[RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
 public class PushableObject : MonoBehaviour
 {
-    [Header("Push Settings")]
-    [SerializeField] private float pushForce = 5.0f;
-    [SerializeField] private bool restrictToXAxis = true; // Set to false if you want 3D depth pushing
-
-    private Rigidbody rb;
+    [SerializeField] private bool restrictToXAxis = true;
+    [SerializeField] private LayerMask obstacleLayers = ~0;
+    [SerializeField, Min(0.001f)] private float clearance = 0.02f;
+    private Rigidbody _body;
+    private BoxCollider _box;
+    private Object _owner;
 
     private void Awake()
     {
-        rb = GetComponent<Rigidbody>();
-
-        // Ensure continuous collision detection for accurate physics pushing
-        rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+        _body = GetComponent<Rigidbody>();
+        _box = GetComponent<BoxCollider>();
+        _body.isKinematic = true;
+        _body.useGravity = false;
+        _body.interpolation = RigidbodyInterpolation.None;
     }
 
-    private void OnCollisionStay(Collision collision)
+    public Vector3 Position => _body.position;
+
+    /// <summary>
+    /// Can I take control of the Push-Object and move it this distance in this direction?
+    /// </summary>
+    /// <param name="owner">The object in hierarchy to take control of the PushObj</param>
+    /// <param name="direction">Direction to move</param>
+    /// <param name="distance">Distance to move</param>
+    /// <param name="player">The player initiating the move</param>
+    /// <returns>True if the block is available, the entire movement path and destination are both clear. Otherwise false.</returns>
+    public bool TryReserve(Object owner, Vector3 direction, float distance, Transform player)
     {
-        // Check if the object colliding with this is the player
-        if (collision.gameObject.CompareTag("Player"))
+        if (_owner != null || !isActiveAndEnabled ||
+            (restrictToXAxis && Mathf.Abs(direction.x) < 0.99f)) return false;
+        
+        Vector3 scale = transform.lossyScale;
+        Vector3 half = Vector3.Scale(_box.size * 0.5f,
+            new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
+        half = Vector3.Max(half - Vector3.one * clearance, Vector3.one * 0.001f);
+        Vector3 center = transform.TransformPoint(_box.center);
+
+        // MOVEMENT PATH CHECK
+        foreach (RaycastHit hit in Physics.BoxCastAll(center, half, direction,
+                     transform.rotation, distance, obstacleLayers, QueryTriggerInteraction.Ignore))
         {
-            Rigidbody playerRb = collision.gameObject.GetComponent<Rigidbody>();
-
-            if (playerRb != null)
-            {
-                // Get the player's horizontal velocity direction
-                Vector3 playerDir = new Vector3(playerRb.linearVelocity.x, 0f, restrictToXAxis ? 0f : playerRb.linearVelocity.z);
-
-                if (playerDir.sqrMagnitude > 0.01f)
-                {
-                    // Apply a gentle force in the direction the player is pushing
-                    Vector3 forceDir = new Vector3(playerDir.normalized.x, 0f, restrictToXAxis ? 0f : playerDir.normalized.z);
-                    rb.AddForce(forceDir * pushForce, ForceMode.Force);
-                }
-            }
+            if (hit.collider.attachedRigidbody == _body || hit.transform.IsChildOf(player)) continue;
+            return false;
         }
+
+        // DESTINATION CLEAR CHECK
+        foreach (Collider hit in Physics.OverlapBox(center + direction * distance, half,
+                     transform.rotation, obstacleLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.attachedRigidbody == _body || hit.transform.IsChildOf(player)) continue;
+            return false;
+        }
+
+        _owner = owner;
+        return true;
+    }
+
+    public void SetPosition(Object owner, Vector3 position)
+    {
+        if (_owner != owner) return;
+        _body.position = position;
+        Physics.SyncTransforms();
+    }
+
+    public void Release(Object owner)
+    {
+        if (_owner == owner) _owner = null;
     }
 }

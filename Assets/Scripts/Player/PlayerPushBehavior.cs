@@ -1,58 +1,160 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Assets.Scripts.Player
 {
-    [RequireComponent(typeof(CharacterController))]
+    [RequireComponent(typeof(CharacterController), typeof(PlayerAnimationController))]
     public class PlayerPushBehavior : MonoBehaviour
     {
         public LayerMask pushLayers;
         public bool canPush = true;
-        [Min(0f)] public float strength = 30f;
-        [Range(0.1f, 1f)] public float pushSpeedMultiplier = 0.5f;
+        [SerializeField, Min(0.01f)] private float pushDistance = 1f;
+        [SerializeField] private LayerMask obstacleLayers = ~0;
+        [SerializeField, Min(0.001f)] private float clearance = 0.02f;
         public bool IsPushing { get; private set; }
 
-        private Vector3 _direction;
-        private Vector3 _lastNormal;
+        private CharacterController _controller;
+        private PlayerAnimationController _animation;
+        private PushableObject _block;
+        private Vector3 _direction, _blockStart, _playerStart, _inputDirection;
         private bool _allowPush;
-        private readonly HashSet<Rigidbody> _pushedBodies = new();
+        private float _cycleStart, _wait;
+        private bool _animationStarted;
+        private float _debugTimer;
 
-        // Retain last movement's contact only while input still points into it.
-        public void RefreshState(Vector3 direction, bool grounded)
+        private void Awake()
         {
-            if (!isActiveAndEnabled || !canPush || !grounded ||
-                Vector3.Dot(direction.normalized, -_lastNormal) < 0.5f)
-                IsPushing = false;
+            _controller = GetComponent<CharacterController>();
+            _animation = GetComponent<PlayerAnimationController>();
+        }
+
+        private void Update()
+        {
+            _debugTimer += Time.deltaTime;
         }
 
         public void BeginMovement(Vector3 direction, bool allowed)
         {
-            IsPushing = false;
-            _direction = direction.normalized;
-            _allowPush = isActiveAndEnabled && canPush && allowed &&
-                         direction.sqrMagnitude > 0.001f;
-            _pushedBodies.Clear();
+            _inputDirection = direction;
+            _allowPush = allowed && canPush && isActiveAndEnabled;
         }
 
         private void OnControllerColliderHit(ControllerColliderHit hit)
         {
-            if (!_allowPush || !isActiveAndEnabled) return;
-            Rigidbody body = hit.collider.attachedRigidbody;
-            if (body == null || body.isKinematic) return;
-            if ((pushLayers.value & (1 << body.gameObject.layer)) == 0) return;
-            if (Mathf.Abs(hit.normal.y) > 0.5f) return;
-            if (Vector3.Dot(_direction, -hit.normal) < 0.5f) return;
+            if (Mathf.Abs(hit.normal.y) <= 0.5f && _debugTimer >= 1f)
+            {
+                _debugTimer = 0;
+                Debug.Log($"{name} Hit: {hit.collider.name}, Normal: {hit.normal}");
+            }
 
+            if (!_allowPush || IsPushing || _inputDirection.sqrMagnitude < 0.01f) return;
+            var block = hit.collider.GetComponentInParent<PushableObject>();
+            if (block == null || (pushLayers.value & (1 << block.gameObject.layer)) == 0) return;
+
+            // This prevents Medusa from pushing a block by standing or landing on top of it.
+            if (Mathf.Abs(hit.normal.y) > 0.5f) return;
+
+            // Direction snapping - Left(+X) // Right(-X) // Fwd(+Z) // Back(-Z)
+            Vector3 direction = Mathf.Abs(_inputDirection.x) >= Mathf.Abs(_inputDirection.z)
+                ? Vector3.right * Mathf.Sign(_inputDirection.x)
+                : Vector3.forward * Mathf.Sign(_inputDirection.z);
+            
+            // The first checks that Medusa is pushing into the block's surface.
+            // The second checks that the player's input is sufficiently aligned with the chosen grid direction.
+            // A dot product of 1 means perfect alignment, 0 means perpendicular, and -1 means opposite directions.
+            // This prevents accidental sideways pushes and pushes initiated by excessively diagonal movement.
+            if (Vector3.Dot(direction, -hit.normal) < 0.85f ||
+                Vector3.Dot(direction, _inputDirection.normalized) < 0.9f) return;
+
+            // Defer actual movement until the next Update, outside the collision callback.
+            if (!Reserve(block, direction)) return;
+            
+            _animationStarted = false;
+            _wait = 0f;
             IsPushing = true;
-            _lastNormal = hit.normal;
-            if (_pushedBodies.Add(body))
-                body.AddForce(_direction * strength * Time.deltaTime, ForceMode.Impulse);
         }
 
-        private void OnDisable()
+        private bool Reserve(PushableObject block, Vector3 direction)
         {
+            if (!PlayerPathClear(block, direction) ||
+                !block.TryReserve(this, direction, pushDistance, transform)) return false;
+            _block = block;
+            _direction = direction;
+            _blockStart = block.Position;
+            _playerStart = transform.position;
+            return true;
+        }
+
+        private bool PlayerPathClear(PushableObject block, Vector3 direction)
+        {
+            float radius = Mathf.Max(0.001f, _controller.radius - clearance);
+            float segment = Mathf.Max(0f, _controller.height * 0.5f - _controller.radius);
+            Vector3 center = transform.TransformPoint(_controller.center);
+            foreach (var hit in Physics.CapsuleCastAll(center - Vector3.up * segment,
+                         center + Vector3.up * segment, radius, direction, pushDistance,
+                         obstacleLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<PushableObject>() == block) continue;
+                return false;
+            }
+            return true;
+        }
+
+        public void TickPush(Vector3 input, bool repeatAllowed)
+        {
+            if (!IsPushing) return;
+            if (_block == null) { Finish(); return; }
+            if (!_animationStarted)
+            {
+                // Capture the final player position after the initiating Move call.
+                _playerStart = transform.position;
+                transform.rotation = Quaternion.LookRotation(_direction);
+            }
+            if (!_animation.TryGetPushProgress(out float progress))
+            {
+                _wait += Time.deltaTime;
+                if (_animationStarted || _wait > 2f) Finish();
+                return;
+            }
+            if (!_animationStarted)
+            {
+                _animationStarted = true;
+                _cycleStart = 0f;
+            }
+            float fraction = Mathf.Clamp01(progress - _cycleStart);
+            Vector3 displacement = _direction * (pushDistance * fraction);
+            Vector3 previousBlock = _block.Position;
+            Vector3 previousPlayer = transform.position;
+            _block.SetPosition(this, _blockStart + displacement);
+            Vector3 target = _playerStart + displacement;
+            _controller.Move(target - transform.position);
+            if (Vector3.Distance(transform.position, target) > 0.025f)
+            {
+                // Unexpected obstruction: roll back this frame and abort.
+                _controller.Move(previousPlayer - transform.position);
+                _block.SetPosition(this, previousBlock);
+                Finish();
+                return;
+            }
+            if (fraction < 1f) return;
+            var block = _block;
+            block.Release(this);
+            if (repeatAllowed && canPush && Vector3.Dot(input.normalized, _direction) > 0.9f && Reserve(block, _direction))
+            {
+                _cycleStart += 1f;
+                return;
+            }
+            Finish();
+        }
+
+        private void Finish()
+        {
+            if (_block != null) _block.Release(this);
+            _block = null;
             IsPushing = false;
             _allowPush = false;
+            _animationStarted = false;
         }
+
+        private void OnDisable() => Finish();
     }
 }
