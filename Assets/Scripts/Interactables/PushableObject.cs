@@ -1,10 +1,10 @@
+using System.Linq;
 using UnityEngine;
 
-[RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
+[RequireComponent(typeof(Rigidbody))]
 public class PushableObject : MonoBehaviour
 {
     [SerializeField] private bool restrictToXAxis = true;
-    [SerializeField] private LayerMask obstacleLayers = ~0;
     [SerializeField, Min(0.001f)] private float clearance = 0.02f;
     private Rigidbody _body;
     private BoxCollider _box;
@@ -13,7 +13,7 @@ public class PushableObject : MonoBehaviour
     private void Awake()
     {
         _body = GetComponent<Rigidbody>();
-        _box = GetComponent<BoxCollider>();
+        _box = GetComponentsInChildren<BoxCollider>().Where(box => box.CompareTag("Pushable")).FirstOrDefault();
         _body.isKinematic = true;
         _body.useGravity = false;
         _body.interpolation = RigidbodyInterpolation.None;
@@ -29,11 +29,26 @@ public class PushableObject : MonoBehaviour
     /// <param name="distance">Distance to move</param>
     /// <param name="player">The player initiating the move</param>
     /// <returns>True if the block is available, the entire movement path and destination are both clear. Otherwise false.</returns>
-    public bool TryReserve(Object owner, Vector3 direction, float distance, Transform player)
+    public bool TryReserve(Object owner, Vector3 direction, float distance, Transform player, LayerMask obstacleLayers)
     {
-        if (_owner != null || !isActiveAndEnabled ||
-            (restrictToXAxis && Mathf.Abs(direction.x) < 0.99f)) return false;
-        
+        if (_owner != null)
+        {
+            Debug.LogWarning($"Block already reserved by: {_owner}");
+            return false;
+        }
+
+        if (!isActiveAndEnabled)
+        {
+            Debug.LogWarning("PushableObject is disabled");
+            return false;
+        }
+
+        if (restrictToXAxis && Mathf.Abs(direction.x) < 0.99f)
+        {
+            Debug.LogWarning($"Invalid push direction: {direction}");
+            return false;
+        }
+
         Vector3 scale = transform.lossyScale;
         Vector3 half = Vector3.Scale(_box.size * 0.5f,
             new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));

@@ -32,6 +32,11 @@ namespace Assets.Scripts.Player
             _debugTimer += Time.deltaTime;
         }
 
+        private bool DebugTimePassed()
+        {
+            return _debugTimer >= 0.5f || _debugTimer == 0;
+        }
+
         public void BeginMovement(Vector3 direction, bool allowed)
         {
             _inputDirection = direction;
@@ -40,14 +45,26 @@ namespace Assets.Scripts.Player
 
         private void OnControllerColliderHit(ControllerColliderHit hit)
         {
-            if (Mathf.Abs(hit.normal.y) <= 0.5f && _debugTimer >= 1f)
+            if (Mathf.Abs(hit.normal.y) <= 0.5f && DebugTimePassed())
             {
                 _debugTimer = 0;
                 Debug.Log($"{name} Hit: {hit.collider.name}, Normal: {hit.normal}");
             }
 
-            if (!_allowPush || IsPushing || _inputDirection.sqrMagnitude < 0.01f) return;
             var block = hit.collider.GetComponentInParent<PushableObject>();
+            if (block != null && DebugTimePassed())
+            {
+                Debug.Log(
+                    $"AllowPush: {_allowPush}, " +
+                    $"IsPushing: {IsPushing}, " +
+                    $"InputDirection: {_inputDirection}, " +
+                    $"CanPush: {canPush}, " +
+                    $"Layer: {LayerMask.LayerToName(block.gameObject.layer)}"
+                );
+            }
+
+            // double-verify push is allowed
+            if (!_allowPush || IsPushing || _inputDirection.sqrMagnitude < 0.01f) return;
             if (block == null || (pushLayers.value & (1 << block.gameObject.layer)) == 0) return;
 
             // This prevents Medusa from pushing a block by standing or landing on top of it.
@@ -75,8 +92,21 @@ namespace Assets.Scripts.Player
 
         private bool Reserve(PushableObject block, Vector3 direction)
         {
-            if (!PlayerPathClear(block, direction) ||
-                !block.TryReserve(this, direction, pushDistance, transform)) return false;
+            if (!PlayerPathClear(block, direction) && DebugTimePassed())
+            {
+                Debug.LogWarning("PUSH FAILED: Player path obstructed");
+                return false;
+            }
+
+            if (!block.TryReserve(this, direction, pushDistance, transform, obstacleLayers) && DebugTimePassed())
+            {
+                Debug.LogWarning("PUSH FAILED: Block reservation rejected");
+                return false;
+            }
+
+            if (DebugTimePassed())
+                Debug.Log("PUSH RESERVATION SUCCESSFUL");
+
             _block = block;
             _direction = direction;
             _blockStart = block.Position;
