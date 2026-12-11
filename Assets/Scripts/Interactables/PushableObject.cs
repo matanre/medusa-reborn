@@ -1,14 +1,24 @@
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Events;
 
 [RequireComponent(typeof(Rigidbody))]
 public class PushableObject : MonoBehaviour
 {
-    [SerializeField] private bool restrictToXAxis = true;
-    [SerializeField, Min(0.001f)] private float clearance = 0.02f;
     private Rigidbody _body;
     private BoxCollider _box;
     private Object _owner;
+
+    [SerializeField] private bool restrictToXAxis = true;
+    [SerializeField, Min(0.001f)] private float clearance = 0.02f;
+
+    [Header("Events")]
+    [SerializeField] private UnityEvent onPushCompleted = new();
+
+    public void NotifyPushCompleted()
+    {
+        onPushCompleted.Invoke();
+    }
 
     private void Awake()
     {

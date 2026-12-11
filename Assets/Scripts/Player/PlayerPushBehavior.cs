@@ -5,7 +5,11 @@ namespace Assets.Scripts.Player
     [RequireComponent(typeof(CharacterController), typeof(PlayerAnimationController))]
     public class PlayerPushBehavior : MonoBehaviour
     {
-        public LayerMask pushLayers;
+        [Header("Push Detection")]
+        [SerializeField] private Transform pushContactPoint;
+        [SerializeField] private float pushDetectionDistance = 0.15f;
+        [SerializeField] private LayerMask pushableLayers;
+
         public bool canPush = true;
         [SerializeField, Min(0.01f)] private float pushDistance = 1f;
         [SerializeField] private LayerMask obstacleLayers = ~0;
@@ -65,7 +69,7 @@ namespace Assets.Scripts.Player
 
             // double-verify push is allowed
             if (!_allowPush || IsPushing || _inputDirection.sqrMagnitude < 0.01f) return;
-            if (block == null || (pushLayers.value & (1 << block.gameObject.layer)) == 0) return;
+            if (block == null || (pushableLayers.value & (1 << block.gameObject.layer)) == 0) return;
 
             // This prevents Medusa from pushing a block by standing or landing on top of it.
             if (Mathf.Abs(hit.normal.y) > 0.5f) return;
@@ -178,11 +182,16 @@ namespace Assets.Scripts.Player
 
         private void Finish()
         {
-            if (_block != null) _block.Release(this);
-            _block = null;
             IsPushing = false;
             _allowPush = false;
             _animationStarted = false;
+
+            if (_block != null)
+            {
+                _block.NotifyPushCompleted(); // fire the event right before releasing the object
+                _block.Release(this);
+                _block = null;
+            }
         }
 
         private void OnDisable() => Finish();
