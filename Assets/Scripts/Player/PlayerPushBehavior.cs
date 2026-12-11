@@ -78,7 +78,7 @@ namespace Assets.Scripts.Player
             Vector3 direction = Mathf.Abs(_inputDirection.x) >= Mathf.Abs(_inputDirection.z)
                 ? Vector3.right * Mathf.Sign(_inputDirection.x)
                 : Vector3.forward * Mathf.Sign(_inputDirection.z);
-            
+
             // The first checks that Medusa is pushing into the block's surface.
             // The second checks that the player's input is sufficiently aligned with the chosen grid direction.
             // A dot product of 1 means perfect alignment, 0 means perpendicular, and -1 means opposite directions.
@@ -88,7 +88,7 @@ namespace Assets.Scripts.Player
 
             // Defer actual movement until the next Update, outside the collision callback.
             if (!Reserve(block, direction)) return;
-            
+
             _animationStarted = false;
             _wait = 0f;
             IsPushing = true;
@@ -96,15 +96,17 @@ namespace Assets.Scripts.Player
 
         private bool Reserve(PushableObject block, Vector3 direction)
         {
-            if (!PlayerPathClear(block, direction) && DebugTimePassed())
+            if (!PlayerPathClear(block, direction))
             {
-                Debug.LogWarning("PUSH FAILED: Player path obstructed");
+                if (DebugTimePassed())
+                    Debug.LogWarning("PUSH FAILED: Player path obstructed");
                 return false;
             }
 
-            if (!block.TryReserve(this, direction, pushDistance, transform, obstacleLayers) && DebugTimePassed())
+            if (!block.TryReserve(this, direction, pushDistance, transform, obstacleLayers))
             {
-                Debug.LogWarning("PUSH FAILED: Block reservation rejected");
+                if (DebugTimePassed())
+                    Debug.LogWarning("PUSH FAILED: Block reservation rejected");
                 return false;
             }
 
@@ -136,48 +138,100 @@ namespace Assets.Scripts.Player
         public void TickPush(Vector3 input, bool repeatAllowed)
         {
             if (!IsPushing) return;
-            if (_block == null) { Finish(); return; }
+
+            if (_block == null)
+            {
+                Finish();
+                return;
+            }
+
+            if (!TryGetPushProgress(out float fraction)) return;
+
+            if (!TryMovePushStep(fraction))
+            {
+                Finish();
+                return;
+            }
+
+            if (fraction < 1f) return;
+
+            CompletePushStep(input, repeatAllowed);
+        }
+
+        private bool TryGetPushProgress(out float fraction)
+        {
+            fraction = 0f;
+
             if (!_animationStarted)
             {
                 // Capture the final player position after the initiating Move call.
                 _playerStart = transform.position;
                 transform.rotation = Quaternion.LookRotation(_direction);
             }
+
             if (!_animation.TryGetPushProgress(out float progress))
             {
                 _wait += Time.deltaTime;
                 if (_animationStarted || _wait > 2f) Finish();
-                return;
+                return false;
             }
+
             if (!_animationStarted)
             {
                 _animationStarted = true;
                 _cycleStart = 0f;
             }
-            float fraction = Mathf.Clamp01(progress - _cycleStart);
+
+            fraction = Mathf.Clamp01(progress - _cycleStart);
+            return true;
+        }
+
+        private bool TryMovePushStep(float fraction)
+        {
             Vector3 displacement = _direction * (pushDistance * fraction);
             Vector3 previousBlock = _block.Position;
             Vector3 previousPlayer = transform.position;
+
             _block.SetPosition(this, _blockStart + displacement);
             Vector3 target = _playerStart + displacement;
             _controller.Move(target - transform.position);
-            if (Vector3.Distance(transform.position, target) > 0.025f)
+
+            if (Vector3.Distance(transform.position, target) <= 0.025f)
+                return true;
+
+            // Unexpected obstruction: roll back this frame and abort.
+            _controller.Move(previousPlayer - transform.position);
+            _block.SetPosition(this, previousBlock);
+            return false;
+        }
+
+        private void CompletePushStep(Vector3 input, bool repeatAllowed)
+        {
+            var block = _block;
+            block.Release(this);
+            block.NotifyPushCompleted();
+
+            // A listener may have disabled or destroyed an object.
+            if (!isActiveAndEnabled || !IsPushing ||
+                block == null || !block.isActiveAndEnabled)
             {
-                // Unexpected obstruction: roll back this frame and abort.
-                _controller.Move(previousPlayer - transform.position);
-                _block.SetPosition(this, previousBlock);
                 Finish();
                 return;
             }
-            if (fraction < 1f) return;
-            var block = _block;
-            block.Release(this);
-            if (repeatAllowed && canPush && Vector3.Dot(input.normalized, _direction) > 0.9f && Reserve(block, _direction))
-            {
-                _cycleStart += 1f;
-                return;
-            }
+
+            if (TryContinuePushing(input, repeatAllowed)) return;
+
             Finish();
+        }
+
+        private bool TryContinuePushing(Vector3 input, bool repeatAllowed)
+        {
+            if (!repeatAllowed || !canPush) return false;
+            if (Vector3.Dot(input.normalized, _direction) <= 0.9f) return false;
+            if (!Reserve(_block, _direction)) return false;
+
+            _cycleStart += 1f;
+            return true;
         }
 
         private void Finish()
@@ -187,11 +241,9 @@ namespace Assets.Scripts.Player
             _animationStarted = false;
 
             if (_block != null)
-            {
-                _block.NotifyPushCompleted(); // fire the event right before releasing the object
                 _block.Release(this);
-                _block = null;
-            }
+
+            _block = null;
         }
 
         private void OnDisable() => Finish();
