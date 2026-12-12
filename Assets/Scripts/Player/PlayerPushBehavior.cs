@@ -24,6 +24,8 @@ namespace Assets.Scripts.Player
         private float _cycleStart, _wait;
         private bool _animationStarted;
         private float _debugTimer;
+        
+        private const float DEBUG_SPAM_THRESHOLD = 0.5f;
 
         private void Awake()
         {
@@ -38,7 +40,7 @@ namespace Assets.Scripts.Player
 
         private bool DebugTimePassed()
         {
-            return _debugTimer >= 0.5f || _debugTimer == 0;
+            return _debugTimer >= DEBUG_SPAM_THRESHOLD;
         }
 
         public void BeginMovement(Vector3 direction, bool allowed)
@@ -49,15 +51,17 @@ namespace Assets.Scripts.Player
 
         private void OnControllerColliderHit(ControllerColliderHit hit)
         {
+            bool debug = false;
             if (Mathf.Abs(hit.normal.y) <= 0.5f && DebugTimePassed())
             {
-                _debugTimer = 0;
+                debug = true;
                 Debug.Log($"{name} Hit: {hit.collider.name}, Normal: {hit.normal}");
             }
 
             var block = hit.collider.GetComponentInParent<PushableObject>();
             if (block != null && DebugTimePassed())
             {
+                debug = true;
                 Debug.Log(
                     $"AllowPush: {_allowPush}, " +
                     $"IsPushing: {IsPushing}, " +
@@ -65,6 +69,12 @@ namespace Assets.Scripts.Player
                     $"CanPush: {canPush}, " +
                     $"Layer: {LayerMask.LayerToName(block.gameObject.layer)}"
                 );
+            }
+
+            if (debug)
+            {
+                _debugTimer = 0;
+                debug = false;
             }
 
             // double-verify push is allowed
@@ -98,20 +108,17 @@ namespace Assets.Scripts.Player
         {
             if (!PlayerPathClear(block, direction))
             {
-                if (DebugTimePassed())
-                    Debug.LogWarning("PUSH FAILED: Player path obstructed");
+                Debug.LogWarning("PUSH FAILED: Player path obstructed");
                 return false;
             }
 
             if (!block.TryReserve(this, direction, pushDistance, transform, obstacleLayers))
             {
-                if (DebugTimePassed())
-                    Debug.LogWarning("PUSH FAILED: Block reservation rejected");
+                Debug.LogWarning("PUSH FAILED: Block reservation rejected");
                 return false;
             }
 
-            if (DebugTimePassed())
-                Debug.Log("PUSH RESERVATION SUCCESSFUL");
+            Debug.Log("PUSH RESERVATION SUCCESSFUL");
 
             _block = block;
             _direction = direction;

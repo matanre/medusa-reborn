@@ -12,6 +12,8 @@ public class PushableObject : MonoBehaviour
     private Object _owner;
     private RigidbodyConstraints _originalConstraints;
     private float _settledTime;
+    private Vector3 _lastPushDirection;
+
 
     [SerializeField] private bool restrictToXAxis = true;
     [SerializeField, Min(0.001f)] private float clearance = 0.02f;
@@ -21,6 +23,8 @@ public class PushableObject : MonoBehaviour
     [SerializeField, Min(0.01f)] private float groundCheckDistance = 0.08f;
     [SerializeField, Min(0.01f)] private float settleSpeed = 0.05f;
     [SerializeField, Min(0.02f)] private float settleDuration = 0.15f;
+    [SerializeField, Min(0f)]
+    private float fallForwardSpeed = 1.5f;
 
     [Header("Events")]
     [SerializeField] private UnityEvent onPushCompleted = new();
@@ -37,7 +41,14 @@ public class PushableObject : MonoBehaviour
     private Quaternion _debugRotation;
     private float _debugDistance;
 
-    public PushableState State { get; private set; }
+    private PushableState _state;
+    public PushableState State {
+        get { return _state; } 
+        private set {
+            _state = value;
+            Debug.Log($"[{name}] {_state.ToString()}", this);
+        } 
+    }
     public bool IsFalling => State == PushableState.Falling;
     public Vector3 Position => _body.position;
 
@@ -83,6 +94,10 @@ public class PushableObject : MonoBehaviour
 
         _owner = owner;
         State = PushableState.Pushing;
+        _lastPushDirection = direction.normalized;
+
+        Debug.Log($"{name}: last push direction = {_lastPushDirection}");
+
         return true;
     }
 
@@ -153,14 +168,40 @@ public class PushableObject : MonoBehaviour
     private bool HasGroundSupport()
     {
         Bounds bounds = _box.bounds;
-        const float inset = 0.03f;
-        Vector3 origin = new Vector3(bounds.center.x, bounds.min.y + inset, bounds.center.z);
-        foreach (RaycastHit hit in Physics.RaycastAll(origin, Vector3.down,
-                     inset + groundCheckDistance, groundLayers, QueryTriggerInteraction.Ignore))
+
+        const float inset = 0.005f;
+        const float probeHeight = 0.02f;
+
+        Vector3 half = new Vector3(
+            Mathf.Max(0.001f, bounds.extents.x - inset),
+            probeHeight * 0.5f,
+            Mathf.Max(0.001f, bounds.extents.z - inset)
+        );
+
+        Vector3 origin = new Vector3(
+            bounds.center.x,
+            bounds.min.y + probeHeight,
+            bounds.center.z
+        );
+
+        foreach (RaycastHit hit in Physics.BoxCastAll(
+            origin,
+            half,
+            Vector3.down,
+            Quaternion.identity,
+            probeHeight + groundCheckDistance,
+            groundLayers,
+            QueryTriggerInteraction.Ignore))
         {
-            if (hit.collider.attachedRigidbody == _body) continue;
-            if (hit.normal.y >= 0.5f) return true;
+            // Ignore our own colliders.
+            if (hit.collider.attachedRigidbody == _body)
+                continue;
+
+            // Only accept supporting surfaces.
+            if (hit.normal.y >= 0.5f)
+                return true;
         }
+
         return false;
     }
 
@@ -169,13 +210,15 @@ public class PushableObject : MonoBehaviour
         if (State != PushableState.Idle) return;
         State = PushableState.Falling;
         _settledTime = 0f;
-        // Keep the block upright and on its grid coordinates while falling.
-        _body.constraints = RigidbodyConstraints.FreezeRotation |
-                            RigidbodyConstraints.FreezePositionX |
-                            RigidbodyConstraints.FreezePositionZ;
+        
+        // Keep the block upright while falling.
+        _body.constraints = RigidbodyConstraints.FreezeRotation;
         _body.isKinematic = false;
         _body.useGravity = true;
-        _body.linearVelocity = Vector3.zero;
+
+        // Apply forward momentum.
+        _body.linearVelocity = _lastPushDirection * fallForwardSpeed;
+
         _body.angularVelocity = Vector3.zero;
         onFallStarted.Invoke();
     }
