@@ -27,7 +27,8 @@ public class PushableObject : MonoBehaviour
     private float fallForwardSpeed = 1.5f;
 
     [Header("Events")]
-    [SerializeField] private UnityEvent onPushCompleted = new();
+    [SerializeField] private UnityEvent<Vector3> onPushStarted = new();
+    [SerializeField] private UnityEvent<Vector3> onPushCompleted = new();
     [SerializeField] private UnityEvent onFallStarted = new();
     [SerializeField] private UnityEvent onLanded = new();
 
@@ -52,7 +53,7 @@ public class PushableObject : MonoBehaviour
     public bool IsFalling => State == PushableState.Falling;
     public Vector3 Position => _body.position;
 
-    private void Awake()
+    void Awake()
     {
         _body = GetComponent<Rigidbody>();
         _box = GetComponentsInChildren<BoxCollider>()
@@ -70,7 +71,7 @@ public class PushableObject : MonoBehaviour
         }
     }   
 
-    private void FixedUpdate()
+    void FixedUpdate()
     {
         if (State == PushableState.Idle && !HasGroundSupport())
             BeginFalling();
@@ -158,9 +159,14 @@ public class PushableObject : MonoBehaviour
         // FixedUpdate also handles aborted pushes and idle objects.
     }
 
-    public void NotifyPushCompleted()
+    internal void NotifyPushStarted()
     {
-        onPushCompleted.Invoke();
+        onPushStarted.Invoke(_lastPushDirection);
+    }
+
+    internal void NotifyPushCompleted()
+    {
+        onPushCompleted.Invoke(_lastPushDirection);
         if (isActiveAndEnabled && State == PushableState.Idle && !HasGroundSupport())
             BeginFalling();
     }
@@ -320,4 +326,6 @@ public class PushableObject : MonoBehaviour
 
         Gizmos.matrix = previousMatrix;
     }
+
+    
 }

@@ -23,30 +23,49 @@ namespace Assets.Scripts.Player
         private bool _allowPush;
         private float _cycleStart, _wait;
         private bool _animationStarted;
+        private bool _pushStartEventFired;
         private float _debugTimer;
         
         private const float DEBUG_SPAM_THRESHOLD = 0.5f;
 
-        private void Awake()
+        void Awake()
         {
             _controller = GetComponent<CharacterController>();
             _animation = GetComponent<PlayerAnimationController>();
         }
 
-        private void Update()
+        void Update()
         {
             _debugTimer += Time.deltaTime;
-        }
-
-        private bool DebugTimePassed()
-        {
-            return _debugTimer >= DEBUG_SPAM_THRESHOLD;
         }
 
         public void BeginMovement(Vector3 direction, bool allowed)
         {
             _inputDirection = direction;
             _allowPush = allowed && canPush && isActiveAndEnabled;
+        }
+
+        public void TickPush(Vector3 input, bool repeatAllowed)
+        {
+            if (!IsPushing) return;
+
+            if (_block == null)
+            {
+                Finish();
+                return;
+            }
+
+            if (!TryGetPushProgress(out float fraction)) return;
+
+            if (!TryMovePushStep(fraction))
+            {
+                Finish();
+                return;
+            }
+
+            if (fraction < 1f) return;
+
+            CompletePushStep(input, repeatAllowed);
         }
 
         private void OnControllerColliderHit(ControllerColliderHit hit)
@@ -124,6 +143,9 @@ namespace Assets.Scripts.Player
             _direction = direction;
             _blockStart = block.Position;
             _playerStart = transform.position;
+
+            _pushStartEventFired = false;
+
             return true;
         }
 
@@ -144,29 +166,6 @@ namespace Assets.Scripts.Player
                 return false;
             }
             return true;
-        }
-
-        public void TickPush(Vector3 input, bool repeatAllowed)
-        {
-            if (!IsPushing) return;
-
-            if (_block == null)
-            {
-                Finish();
-                return;
-            }
-
-            if (!TryGetPushProgress(out float fraction)) return;
-
-            if (!TryMovePushStep(fraction))
-            {
-                Finish();
-                return;
-            }
-
-            if (fraction < 1f) return;
-
-            CompletePushStep(input, repeatAllowed);
         }
 
         private bool TryGetPushProgress(out float fraction)
@@ -204,15 +203,26 @@ namespace Assets.Scripts.Player
             Vector3 previousPlayer = transform.position;
 
             _block.SetPosition(this, _blockStart + displacement);
+
             Vector3 target = _playerStart + displacement;
             _controller.Move(target - transform.position);
 
             if (Vector3.Distance(transform.position, target) <= 0.025f)
+            {
+                // Fire once per successful push step.
+                if (!_pushStartEventFired && fraction > 0f)
+                {
+                    _pushStartEventFired = true;
+                    _block.NotifyPushStarted();
+                }
+
                 return true;
+            }
 
             // Unexpected obstruction: roll back this frame and abort.
             _controller.Move(previousPlayer - transform.position);
             _block.SetPosition(this, previousBlock);
+
             return false;
         }
 
@@ -258,5 +268,10 @@ namespace Assets.Scripts.Player
         }
 
         private void OnDisable() => Finish();
+
+        private bool DebugTimePassed()
+        {
+            return _debugTimer >= DEBUG_SPAM_THRESHOLD;
+        }
     }
 }
