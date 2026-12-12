@@ -16,6 +16,11 @@ namespace Assets.Scripts.Cameras
         [SerializeField, Min(0f)]
         private float holdDuration = 2f;
 
+        [Header("Trigger Settings")]
+        [SerializeField, Min(0)]
+        private int initialCutsceneCount = 2;
+
+
         [Header("Optional Completion Cutscene")]
         [SerializeField] private PushableDestination destination;
         [SerializeField] private CinemachineCamera completionCamera;
@@ -32,16 +37,38 @@ namespace Assets.Scripts.Cameras
 
         private bool _completionPlayed;
 
+        private int _triggerCount;
+
         public void Play()
         {
             if (IsPlaying || puzzleCamera == null || cameraBrain == null)
                 return;
 
-            StartCoroutine(PlaySequence());
+            _triggerCount++;
+
+            StartCoroutine(CheckAndPlay());
+        }
+
+        private IEnumerator CheckAndPlay()
+        {
+            // Allow physics to process the destination trigger.
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            if (IsPlaying)
+                yield break;
+
+            bool isInitialShot = _triggerCount <= initialCutsceneCount;
+
+            if (isInitialShot || ShouldPlayCompletion())
+            {
+                yield return PlaySequence();
+            }
         }
 
         private IEnumerator PlaySequence()
         {
+            ICinemachineCamera originalCamera = cameraBrain.ActiveVirtualCamera;
             IsPlaying = true;
 
             int originalPriority = puzzleCamera.Priority.Value;
@@ -51,7 +78,7 @@ namespace Assets.Scripts.Cameras
             // Primary shot: rotating gallery.
             puzzleCamera.Priority = activePriority;
 
-            yield return WaitForCameraBlend();
+            yield return WaitForCameraBlend(puzzleCamera);
 
             yield return new WaitForSeconds(holdDuration);
 
@@ -66,7 +93,7 @@ namespace Assets.Scripts.Cameras
             }
 
             // Return to the normal player camera.
-            yield return WaitForCameraBlend();
+            yield return WaitForCameraBlend(originalCamera);
 
             IsPlaying = false;
 
@@ -91,7 +118,7 @@ namespace Assets.Scripts.Cameras
             completionCamera.Priority = activePriority + 1;
             puzzleCamera.Priority = puzzleOriginalPriority;
 
-            yield return WaitForCameraBlend();
+            yield return WaitForCameraBlend(completionCamera);
 
             // Open the door once the camera is focused on it.
             onCompletionShotStarted.Invoke();
@@ -101,12 +128,10 @@ namespace Assets.Scripts.Cameras
             completionCamera.Priority = originalPriority;
         }
 
-        private IEnumerator WaitForCameraBlend()
+        private IEnumerator WaitForCameraBlend(ICinemachineCamera targetCamera)
         {
-            yield return null;
-
-            yield return new WaitUntil(
-                () => !cameraBrain.IsBlending
+            yield return new WaitUntil(() =>
+                ReferenceEquals(cameraBrain.ActiveVirtualCamera, targetCamera) && !cameraBrain.IsBlending
             );
         }
     }
