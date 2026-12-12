@@ -19,7 +19,8 @@ namespace Assets.Scripts.Cameras
         [Header("Trigger Settings")]
         [SerializeField, Min(0)]
         private int initialCutsceneCount = 2;
-
+        [SerializeField, Min(1)]
+        private int triggersCountTillCompletion = 7;
 
         [Header("Optional Completion Cutscene")]
         [SerializeField] private PushableDestination destination;
@@ -46,25 +47,31 @@ namespace Assets.Scripts.Cameras
 
             _triggerCount++;
 
-            StartCoroutine(CheckAndPlay());
-        }
-
-        private IEnumerator CheckAndPlay()
-        {
-            // Allow physics to process the destination trigger.
-            yield return new WaitForFixedUpdate();
-            yield return null;
-
-            if (IsPlaying)
-                yield break;
-
             bool isInitialShot = _triggerCount <= initialCutsceneCount;
+            bool isFinalShot = _triggerCount == triggersCountTillCompletion;
 
-            if (isInitialShot || ShouldPlayCompletion())
+            if (isInitialShot || isFinalShot)
             {
-                yield return PlaySequence();
+                StartCoroutine(PlaySequence());
             }
         }
+
+        //private IEnumerator CheckAndPlay()
+        //{
+        //    // Allow physics to process the destination trigger.
+        //    yield return new WaitForFixedUpdate();
+        //    yield return null;
+
+        //    if (IsPlaying)
+        //        yield break;
+
+        //    bool isInitialShot = _triggerCount <= initialCutsceneCount;
+
+        //    if (isInitialShot || ShouldPlayCompletion())
+        //    {
+        //        yield return PlaySequence();
+        //    }
+        //}
 
         private IEnumerator PlaySequence()
         {
