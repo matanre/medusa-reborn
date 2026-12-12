@@ -18,6 +18,10 @@ public class PushableObject : MonoBehaviour
     [SerializeField] private bool restrictToXAxis = true;
     [SerializeField, Min(0.001f)] private float clearance = 0.02f;
 
+    [Header("Push Cooldown")]
+    [SerializeField, Min(0f)]
+    private float pushCooldown = 0f;
+
     [Header("Falling")]
     [SerializeField] private LayerMask groundLayers;
     [SerializeField, Min(0.01f)] private float groundCheckDistance = 0.08f;
@@ -52,6 +56,8 @@ public class PushableObject : MonoBehaviour
     }
     public bool IsFalling => State == PushableState.Falling;
     public Vector3 Position => _body.position;
+    private float _nextAllowedPushTime;
+
 
     void Awake()
     {
@@ -82,6 +88,9 @@ public class PushableObject : MonoBehaviour
     public bool TryReserve(Object owner, Vector3 direction, float distance,
         Transform player, LayerMask obstacleLayers)
     {
+        if (Time.time < _nextAllowedPushTime)
+            return false;
+
         if (!isActiveAndEnabled || owner == null || _owner != null ||
             State != PushableState.Idle) return false;
 
@@ -166,7 +175,10 @@ public class PushableObject : MonoBehaviour
 
     internal void NotifyPushCompleted()
     {
+        _nextAllowedPushTime = Time.time + pushCooldown;
+        
         onPushCompleted.Invoke(_lastPushDirection);
+
         if (isActiveAndEnabled && State == PushableState.Idle && !HasGroundSupport())
             BeginFalling();
     }

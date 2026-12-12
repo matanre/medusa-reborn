@@ -100,6 +100,8 @@ namespace Assets.Scripts.Player
         public bool IsCrawling => _crawlBehavior != null && _crawlBehavior.IsCrawling;
         public bool CanCrawl => Grounded && !IsPushing && !_input.sprint;
 
+        //public bool IsInputLocked { get; private set; }
+
 #if ENABLE_INPUT_SYSTEM
         private PlayerInput _playerInput;
 #endif
@@ -123,7 +125,7 @@ namespace Assets.Scripts.Player
         }
 
 
-        private void Awake()
+        void Awake()
         {
             // get a reference to our main camera
             if (_mainCamera == null)
@@ -132,7 +134,7 @@ namespace Assets.Scripts.Player
             }
         }
 
-        private void Start()
+        void Start()
         {
             _cinemachineTargetYaw = CinemachineCameraTarget.transform.rotation.eulerAngles.y;
             
@@ -152,7 +154,7 @@ namespace Assets.Scripts.Player
             _fallTimeoutDelta = FallTimeout;
         }
 
-        private void Update()
+        void Update()
         {
             GroundedCheck();
             
@@ -176,11 +178,26 @@ namespace Assets.Scripts.Player
             Move();
         }
 
-        private void LateUpdate()
+        void LateUpdate()
         {
             CameraRotation();
         }
 
+        //// --------------- PUBLIC
+
+        //public void LockInput()
+        //{
+        //    IsInputLocked = true;
+        //    _pushBehavior.canPush = false;
+        //}
+
+        //public void UnlockInput()
+        //{
+        //    IsInputLocked = false;
+        //    _pushBehavior.canPush = true;
+        //}
+
+        //// --------------- PRIVATE
 
         private void GroundedCheck()
         {
