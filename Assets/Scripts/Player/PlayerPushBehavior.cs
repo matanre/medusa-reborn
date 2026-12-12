@@ -1,4 +1,5 @@
 using UnityEngine;
+using Assets.Scripts.Interactables;
 
 namespace Assets.Scripts.Player
 {

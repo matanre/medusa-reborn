@@ -1,4 +1,5 @@
 using System.Collections;
+using Assets.Scripts.Interactables;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Events;
@@ -7,22 +8,29 @@ namespace Assets.Scripts.Cameras
 {
     public class PuzzleCutscene : MonoBehaviour
     {
-        [Header("Camera Settings")]
+        [Header("Primary Camera")]
         [SerializeField] private CinemachineCamera puzzleCamera;
         [SerializeField] private CinemachineBrain cameraBrain;
         [SerializeField] private int activePriority = 20;
 
-        [Header("Timing")]
         [SerializeField, Min(0f)]
         private float holdDuration = 2f;
 
+        [Header("Optional Completion Cutscene")]
+        [SerializeField] private PushableDestination destination;
+        [SerializeField] private CinemachineCamera completionCamera;
+
+        [SerializeField, Min(0f)]
+        private float completionHoldDuration = 3f;
+
         [Header("Events")]
         [SerializeField] private UnityEvent onCutsceneStarted;
+        [SerializeField] private UnityEvent onCompletionShotStarted;
         [SerializeField] private UnityEvent onCutsceneCompleted;
 
         public bool IsPlaying { get; private set; }
 
-        private int _originalPriority;
+        private bool _completionPlayed;
 
         public void Play()
         {
@@ -36,33 +44,70 @@ namespace Assets.Scripts.Cameras
         {
             IsPlaying = true;
 
-            _originalPriority = puzzleCamera.Priority.Value;
+            int originalPriority = puzzleCamera.Priority.Value;
 
-            // Lock player controls.
             onCutsceneStarted.Invoke();
 
-            // Switch to puzzle camera.
+            // Primary shot: rotating gallery.
             puzzleCamera.Priority = activePriority;
 
-            // Allow Cinemachine to process the priority change.
-            yield return null;
+            yield return WaitForCameraBlend();
 
-            // Wait for the camera transition.
-            yield return new WaitUntil(() => !cameraBrain.IsBlending);
-
-            // Hold the shot.
             yield return new WaitForSeconds(holdDuration);
 
-            // Return to the player camera.
-            puzzleCamera.Priority = _originalPriority;
+            // Optional second shot: opening door.
+            if (ShouldPlayCompletion())
+            {
+                yield return PlayCompletionShot(originalPriority);
+            }
+            else
+            {
+                puzzleCamera.Priority = originalPriority;
+            }
 
+            // Return to the normal player camera.
+            yield return WaitForCameraBlend();
+
+            IsPlaying = false;
+
+            onCutsceneCompleted.Invoke();
+        }
+
+        private bool ShouldPlayCompletion()
+        {
+            return !_completionPlayed &&
+                   destination != null &&
+                   destination.IsReached &&
+                   completionCamera != null;
+        }
+
+        private IEnumerator PlayCompletionShot(int puzzleOriginalPriority)
+        {
+            _completionPlayed = true;
+
+            int originalPriority = completionCamera.Priority.Value;
+
+            // Switch directly from gallery to door.
+            completionCamera.Priority = activePriority + 1;
+            puzzleCamera.Priority = puzzleOriginalPriority;
+
+            yield return WaitForCameraBlend();
+
+            // Open the door once the camera is focused on it.
+            onCompletionShotStarted.Invoke();
+
+            yield return new WaitForSeconds(completionHoldDuration);
+
+            completionCamera.Priority = originalPriority;
+        }
+
+        private IEnumerator WaitForCameraBlend()
+        {
             yield return null;
 
-            yield return new WaitUntil(() => !cameraBrain.IsBlending);
-
-            // Restore player controls.
-            IsPlaying = false;
-            onCutsceneCompleted.Invoke();
+            yield return new WaitUntil(
+                () => !cameraBrain.IsBlending
+            );
         }
     }
 }

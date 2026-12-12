@@ -2,342 +2,415 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.Events;
 
-public enum PushableState { Idle, Pushing, Falling }
-
-[RequireComponent(typeof(Rigidbody))]
-public class PushableObject : MonoBehaviour
+namespace Assets.Scripts.Interactables
 {
-    private Rigidbody _body;
-    private BoxCollider _box;
-    private Object _owner;
-    private RigidbodyConstraints _originalConstraints;
-    private float _settledTime;
-    private Vector3 _lastPushDirection;
-
-
-    [SerializeField] private bool restrictToXAxis = true;
-    [SerializeField, Min(0.001f)] private float clearance = 0.02f;
-
-    [Header("Push Cooldown")]
-    [SerializeField, Min(0f)]
-    private float pushCooldown = 0f;
-
-    [Header("Falling")]
-    [SerializeField] private LayerMask groundLayers;
-    [SerializeField, Min(0.01f)] private float groundCheckDistance = 0.08f;
-    [SerializeField, Min(0.01f)] private float settleSpeed = 0.05f;
-    [SerializeField, Min(0.02f)] private float settleDuration = 0.15f;
-    [SerializeField, Min(0f)]
-    private float fallForwardSpeed = 1.5f;
-
-    [Header("Events")]
-    [SerializeField] private UnityEvent<Vector3> onPushStarted = new();
-    [SerializeField] private UnityEvent<Vector3> onPushCompleted = new();
-    [SerializeField] private UnityEvent onFallStarted = new();
-    [SerializeField] private UnityEvent onLanded = new();
-
-    [Header("Debug")]
-    [SerializeField] private bool showPushGizmos = true;
-    private bool _hasDebugCast;
-    private bool _debugCastBlocked;
-    private Vector3 _debugCenter;
-    private Vector3 _debugHalfExtents;
-    private Vector3 _debugDirection;
-    private Quaternion _debugRotation;
-    private float _debugDistance;
-
-    private PushableState _state;
-    public PushableState State {
-        get { return _state; } 
-        private set {
-            _state = value;
-            Debug.Log($"[{name}] {_state.ToString()}", this);
-        } 
-    }
-    public bool IsFalling => State == PushableState.Falling;
-    public Vector3 Position => _body.position;
-    private float _nextAllowedPushTime;
-
-
-    void Awake()
+    public enum PushableState { Idle, Pushing, Falling }
+    public enum PushDirectionRestriction
     {
-        _body = GetComponent<Rigidbody>();
-        _box = GetComponentsInChildren<BoxCollider>()
-            .FirstOrDefault(box => box.CompareTag("Pushable"));
-        _originalConstraints = _body.constraints;
-        _body.isKinematic = true;
-        _body.useGravity = false;
-        _body.interpolation = RigidbodyInterpolation.None;
-        State = PushableState.Idle;
+        None,
+        XAxisOnly,
+        ZAxisOnly,
+        RightOnly,
+        LeftOnly,
+        ForwardOnly,
+        BackwardOnly
+    }
 
-        if (_box == null)
+    [RequireComponent(typeof(Rigidbody))]
+    public class PushableObject : MonoBehaviour
+    {
+        #region Private Members
+
+        private Rigidbody _body;
+        private BoxCollider _box;
+        private Object _owner;
+        private RigidbodyConstraints _originalConstraints;
+        private float _settledTime;
+        private Vector3 _lastPushDirection;
+        private float _nextAllowedPushTime;
+
+        #endregion
+
+        #region Inspector-Set Members
+
+        [SerializeField] private PushDirectionRestriction directionRestriction;
+        [SerializeField, Min(0.001f)] private float clearance = 0.02f;
+
+        [Header("Push Cooldown")]
+        [SerializeField, Min(0f)]
+        private float pushCooldown = 0f;
+
+        [Header("Falling")]
+        [SerializeField] private LayerMask groundLayers;
+        [SerializeField, Min(0.01f)] private float groundCheckDistance = 0.08f;
+        [SerializeField, Min(0.01f)] private float settleSpeed = 0.05f;
+        [SerializeField, Min(0.02f)] private float settleDuration = 0.15f;
+        [SerializeField, Min(0f)]
+        private float fallForwardSpeed = 1.5f;
+
+        [Header("Events")]
+        [SerializeField] private UnityEvent<Vector3> onPushStarted = new();
+        [SerializeField] private UnityEvent<Vector3> onPushCompleted = new();
+        [SerializeField] private UnityEvent onFallStarted = new();
+        [SerializeField] private UnityEvent onLanded = new();
+        #endregion
+
+
+        #region Debug Members
+
+        [Header("Debug")]
+        [SerializeField] private bool showPushGizmos = true;
+        private bool _hasDebugCast;
+        private bool _debugCastBlocked;
+        private Vector3 _debugCenter;
+        private Vector3 _debugHalfExtents;
+        private Vector3 _debugDirection;
+        private Quaternion _debugRotation;
+        private float _debugDistance;
+
+        #endregion
+
+        #region Public Properties
+
+        private PushableState _state;
+        public PushableState State
         {
-            Debug.LogError("Pushable requires a BoxCollider tagged Pushable.", this);
-            enabled = false;
-        }
-    }   
-
-    void FixedUpdate()
-    {
-        if (State == PushableState.Idle && !HasGroundSupport())
-            BeginFalling();
-        else if (State == PushableState.Falling)
-            CheckIfSettled();
-    }
-
-    public bool TryReserve(Object owner, Vector3 direction, float distance,
-        Transform player, LayerMask obstacleLayers)
-    {
-        if (Time.time < _nextAllowedPushTime)
-            return false;
-
-        if (!isActiveAndEnabled || owner == null || _owner != null ||
-            State != PushableState.Idle) return false;
-
-        if (restrictToXAxis && Mathf.Abs(direction.x) < 0.99f) return false;
-        if (!HasGroundSupport())
-        {
-            BeginFalling();
-            return false;
-        }
-        if (!IsPathClear(direction, distance, player, obstacleLayers)) return false;
-
-        _owner = owner;
-        State = PushableState.Pushing;
-        _lastPushDirection = direction.normalized;
-
-        Debug.Log($"{name}: last push direction = {_lastPushDirection}");
-
-        return true;
-    }
-
-    private bool IsPathClear(Vector3 direction, float distance,
-        Transform player, LayerMask obstacleLayers)
-    {
-        Vector3 scale = _box.transform.lossyScale;
-        Vector3 half = Vector3.Scale(_box.size * 0.5f,
-            new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
-        half = Vector3.Max(half - Vector3.one * clearance, Vector3.one * 0.001f);
-        Vector3 center = _box.transform.TransformPoint(_box.center);
-        Quaternion rotation = _box.transform.rotation;
-
-        CacheDebugCast(center, half, direction, rotation, distance);
-
-        foreach (RaycastHit hit in Physics.BoxCastAll(center, half, direction,
-                     rotation, distance, obstacleLayers, QueryTriggerInteraction.Ignore))
-        {
-            if (hit.collider.attachedRigidbody == _body || hit.transform.IsChildOf(player)) continue;
-
-            Debug.LogWarning($"BLOCK PATH BLOCKED: {hit.collider.name} | " +
-                             $"Layer: {LayerMask.LayerToName(hit.collider.gameObject.layer)} | " +
-                             $"Distance: {hit.distance:F3} | " +
-                             $"Requested: {distance:F3}",
-                             hit.collider);
-
-            _debugCastBlocked = true;
-
-            return false;
-        }
-
-        foreach (Collider hit in Physics.OverlapBox(center + direction * distance, half,
-                     rotation, obstacleLayers, QueryTriggerInteraction.Ignore))
-        {
-            if (hit.attachedRigidbody == _body || hit.transform.IsChildOf(player)) continue;
-
-            Debug.LogWarning($"BLOCK DESTINATION BLOCKED: {hit.name}", hit);
-            _debugCastBlocked = true;
-
-            return false;
-        }
-        return true;
-    }
-
-    public void SetPosition(Object owner, Vector3 position)
-    {
-        if (_owner != owner || State != PushableState.Pushing) return;
-        _body.position = position;
-        Physics.SyncTransforms();
-    }
-
-    public void Release(Object owner)
-    {
-        if (_owner != owner || State != PushableState.Pushing) return;
-        _owner = null;
-        State = PushableState.Idle;
-        // Support is evaluated before another push can be reserved.
-        // FixedUpdate also handles aborted pushes and idle objects.
-    }
-
-    internal void NotifyPushStarted()
-    {
-        onPushStarted.Invoke(_lastPushDirection);
-    }
-
-    internal void NotifyPushCompleted()
-    {
-        _nextAllowedPushTime = Time.time + pushCooldown;
-        
-        onPushCompleted.Invoke(_lastPushDirection);
-
-        if (isActiveAndEnabled && State == PushableState.Idle && !HasGroundSupport())
-            BeginFalling();
-    }
-
-    private bool HasGroundSupport()
-    {
-        Bounds bounds = _box.bounds;
-
-        const float inset = 0.005f;
-        const float probeHeight = 0.02f;
-
-        Vector3 half = new Vector3(
-            Mathf.Max(0.001f, bounds.extents.x - inset),
-            probeHeight * 0.5f,
-            Mathf.Max(0.001f, bounds.extents.z - inset)
-        );
-
-        Vector3 origin = new Vector3(
-            bounds.center.x,
-            bounds.min.y + probeHeight,
-            bounds.center.z
-        );
-
-        foreach (RaycastHit hit in Physics.BoxCastAll(
-            origin,
-            half,
-            Vector3.down,
-            Quaternion.identity,
-            probeHeight + groundCheckDistance,
-            groundLayers,
-            QueryTriggerInteraction.Ignore))
-        {
-            // Ignore our own colliders.
-            if (hit.collider.attachedRigidbody == _body)
-                continue;
-
-            // Only accept supporting surfaces.
-            if (hit.normal.y >= 0.5f)
-                return true;
-        }
-
-        return false;
-    }
-
-    private void BeginFalling()
-    {
-        if (State != PushableState.Idle) return;
-        State = PushableState.Falling;
-        _settledTime = 0f;
-        
-        // Keep the block upright while falling.
-        _body.constraints = RigidbodyConstraints.FreezeRotation;
-        _body.isKinematic = false;
-        _body.useGravity = true;
-
-        // Apply forward momentum.
-        _body.linearVelocity = _lastPushDirection * fallForwardSpeed;
-
-        _body.angularVelocity = Vector3.zero;
-        onFallStarted.Invoke();
-    }
-
-    private void CheckIfSettled()
-    {
-        if (!HasGroundSupport() || _body.linearVelocity.sqrMagnitude > settleSpeed * settleSpeed)
-        {
-            _settledTime = 0f;
-            return;
-        }
-        _settledTime += Time.fixedDeltaTime;
-        if (_settledTime < settleDuration) return;
-
-        _body.linearVelocity = Vector3.zero;
-        _body.angularVelocity = Vector3.zero;
-        _body.useGravity = false;
-        _body.isKinematic = true;
-        _body.constraints = _originalConstraints;
-        State = PushableState.Idle;
-        onLanded.Invoke();
-    }
-
-    private void CacheDebugCast(Vector3 center,
-                                Vector3 half,
-                                Vector3 direction,
-                                Quaternion rotation,
-                                float distance)
-    {
-        _hasDebugCast = true;
-        _debugCastBlocked = false;
-
-        _debugCenter = center;
-        _debugHalfExtents = half;
-        _debugDirection = direction;
-        _debugRotation = rotation;
-        _debugDistance = distance;
-    }
-
-    private void OnDrawGizmos()
-    {
-        if (!showPushGizmos || !_hasDebugCast)
-            return;
-
-        Vector3 endCenter =
-            _debugCenter + _debugDirection * _debugDistance;
-
-        // Starting box
-        DrawDebugBox(_debugCenter, Color.green);
-
-        // Destination box
-        DrawDebugBox(
-            endCenter,
-            _debugCastBlocked ? Color.red : Color.green
-        );
-
-        // Cast direction
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawLine(_debugCenter, endCenter);
-
-        // Connect all eight corners of the boxes.
-        for (int x = -1; x <= 1; x += 2)
-        {
-            for (int y = -1; y <= 1; y += 2)
+            get { return _state; }
+            private set
             {
-                for (int z = -1; z <= 1; z += 2)
-                {
-                    Vector3 corner = _debugRotation * new Vector3(
-                        _debugHalfExtents.x * x,
-                        _debugHalfExtents.y * y,
-                        _debugHalfExtents.z * z
-                    );
+                _state = value;
+                Debug.Log($"[{name}] {_state.ToString()}", this);
+            }
+        }
+        public bool IsFalling => State == PushableState.Falling;
+        public Vector3 Position => _body.position;
 
-                    Gizmos.DrawLine(
-                        _debugCenter + corner,
-                        endCenter + corner
-                    );
+        #endregion
+
+        void Awake()
+        {
+            _body = GetComponent<Rigidbody>();
+            _box = GetComponentsInChildren<BoxCollider>()
+                .FirstOrDefault(box => box.CompareTag("Pushable"));
+            _originalConstraints = _body.constraints;
+            _body.isKinematic = true;
+            _body.useGravity = false;
+            _body.interpolation = RigidbodyInterpolation.None;
+            State = PushableState.Idle;
+
+            if (_box == null)
+            {
+                Debug.LogError("Pushable requires a BoxCollider tagged Pushable.", this);
+                enabled = false;
+            }
+        }
+
+        void FixedUpdate()
+        {
+            if (State == PushableState.Idle && !HasGroundSupport())
+                BeginFalling();
+            else if (State == PushableState.Falling)
+                CheckIfSettled();
+        }
+
+        #region Public Methods
+
+        public bool TryReserve(Object owner, Vector3 direction, float distance,
+            Transform player, LayerMask obstacleLayers)
+        {
+            if (Time.time < _nextAllowedPushTime)
+                return false;
+
+            if (!isActiveAndEnabled || owner == null || _owner != null ||
+                State != PushableState.Idle) return false;
+
+            if (!IsDirectionAllowed(direction))
+                return false;
+
+            if (!HasGroundSupport())
+            {
+                BeginFalling();
+                return false;
+            }
+            if (!IsPathClear(direction, distance, player, obstacleLayers)) return false;
+
+            _owner = owner;
+            State = PushableState.Pushing;
+            _lastPushDirection = direction.normalized;
+
+            Debug.Log($"{name}: last push direction = {_lastPushDirection}");
+
+            return true;
+        }
+
+        public void SetPosition(Object owner, Vector3 position)
+        {
+            if (_owner != owner || State != PushableState.Pushing) return;
+            _body.position = position;
+            Physics.SyncTransforms();
+        }
+
+        public void Release(Object owner)
+        {
+            if (_owner != owner || State != PushableState.Pushing) return;
+            _owner = null;
+            State = PushableState.Idle;
+            // Support is evaluated before another push can be reserved.
+            // FixedUpdate also handles aborted pushes and idle objects.
+        }
+
+        #endregion
+
+        #region Internal Methods
+
+        internal void NotifyPushStarted()
+        {
+            onPushStarted.Invoke(_lastPushDirection);
+        }
+
+        internal void NotifyPushCompleted()
+        {
+            _nextAllowedPushTime = Time.time + pushCooldown;
+
+            onPushCompleted.Invoke(_lastPushDirection);
+
+            if (isActiveAndEnabled && State == PushableState.Idle && !HasGroundSupport())
+                BeginFalling();
+        }
+
+        #endregion
+
+        #region Private Methods
+
+        private bool IsDirectionAllowed(Vector3 direction)
+        {
+            return directionRestriction switch
+            {
+                PushDirectionRestriction.None => true,
+
+                PushDirectionRestriction.XAxisOnly =>
+                    Mathf.Abs(direction.x) > 0.5f,
+
+                PushDirectionRestriction.ZAxisOnly =>
+                    Mathf.Abs(direction.z) > 0.5f,
+
+                PushDirectionRestriction.RightOnly =>
+                    direction.x > 0.5f,
+
+                PushDirectionRestriction.LeftOnly =>
+                    direction.x < -0.5f,
+
+                PushDirectionRestriction.ForwardOnly =>
+                    direction.z > 0.5f,
+
+                PushDirectionRestriction.BackwardOnly =>
+                    direction.z < -0.5f,
+
+                _ => false
+            };
+        }
+
+        private bool HasGroundSupport()
+        {
+            Bounds bounds = _box.bounds;
+
+            const float inset = 0.005f;
+            const float probeHeight = 0.02f;
+
+            Vector3 half = new Vector3(
+                Mathf.Max(0.001f, bounds.extents.x - inset),
+                probeHeight * 0.5f,
+                Mathf.Max(0.001f, bounds.extents.z - inset)
+            );
+
+            Vector3 origin = new Vector3(
+                bounds.center.x,
+                bounds.min.y + probeHeight,
+                bounds.center.z
+            );
+
+            foreach (RaycastHit hit in Physics.BoxCastAll(
+                origin,
+                half,
+                Vector3.down,
+                Quaternion.identity,
+                probeHeight + groundCheckDistance,
+                groundLayers,
+                QueryTriggerInteraction.Ignore))
+            {
+                // Ignore our own colliders.
+                if (hit.collider.attachedRigidbody == _body)
+                    continue;
+
+                // Only accept supporting surfaces.
+                if (hit.normal.y >= 0.5f)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private bool IsPathClear(Vector3 direction, float distance,
+            Transform player, LayerMask obstacleLayers)
+        {
+            Vector3 scale = _box.transform.lossyScale;
+            Vector3 half = Vector3.Scale(_box.size * 0.5f,
+                new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
+            half = Vector3.Max(half - Vector3.one * clearance, Vector3.one * 0.001f);
+            Vector3 center = _box.transform.TransformPoint(_box.center);
+            Quaternion rotation = _box.transform.rotation;
+
+            CacheDebugCast(center, half, direction, rotation, distance);
+
+            foreach (RaycastHit hit in Physics.BoxCastAll(center, half, direction,
+                         rotation, distance, obstacleLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider.attachedRigidbody == _body || hit.transform.IsChildOf(player)) continue;
+
+                Debug.LogWarning($"BLOCK PATH BLOCKED: {hit.collider.name} | " +
+                                 $"Layer: {LayerMask.LayerToName(hit.collider.gameObject.layer)} | " +
+                                 $"Distance: {hit.distance:F3} | " +
+                                 $"Requested: {distance:F3}",
+                                 hit.collider);
+
+                _debugCastBlocked = true;
+
+                return false;
+            }
+
+            foreach (Collider hit in Physics.OverlapBox(center + direction * distance, half,
+                         rotation, obstacleLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.attachedRigidbody == _body || hit.transform.IsChildOf(player)) continue;
+
+                Debug.LogWarning($"BLOCK DESTINATION BLOCKED: {hit.name}", hit);
+                _debugCastBlocked = true;
+
+                return false;
+            }
+            return true;
+        }
+
+        private void BeginFalling()
+        {
+            if (State != PushableState.Idle) return;
+            State = PushableState.Falling;
+            _settledTime = 0f;
+
+            // Keep the block upright while falling.
+            _body.constraints = RigidbodyConstraints.FreezeRotation;
+            _body.isKinematic = false;
+            _body.useGravity = true;
+
+            // Apply forward momentum.
+            _body.linearVelocity = _lastPushDirection * fallForwardSpeed;
+
+            _body.angularVelocity = Vector3.zero;
+            onFallStarted.Invoke();
+        }
+
+        private void CheckIfSettled()
+        {
+            if (!HasGroundSupport() || _body.linearVelocity.sqrMagnitude > settleSpeed * settleSpeed)
+            {
+                _settledTime = 0f;
+                return;
+            }
+            _settledTime += Time.fixedDeltaTime;
+            if (_settledTime < settleDuration) return;
+
+            _body.linearVelocity = Vector3.zero;
+            _body.angularVelocity = Vector3.zero;
+            _body.useGravity = false;
+            _body.isKinematic = true;
+            _body.constraints = _originalConstraints;
+            State = PushableState.Idle;
+            onLanded.Invoke();
+        }
+
+        #endregion
+
+        #region Debug Methods
+
+        private void CacheDebugCast(Vector3 center,
+                                    Vector3 half,
+                                    Vector3 direction,
+                                    Quaternion rotation,
+                                    float distance)
+        {
+            _hasDebugCast = true;
+            _debugCastBlocked = false;
+
+            _debugCenter = center;
+            _debugHalfExtents = half;
+            _debugDirection = direction;
+            _debugRotation = rotation;
+            _debugDistance = distance;
+        }
+
+        private void OnDrawGizmos()
+        {
+            if (!showPushGizmos || !_hasDebugCast)
+                return;
+
+            Vector3 endCenter =
+                _debugCenter + _debugDirection * _debugDistance;
+
+            // Starting box
+            DrawDebugBox(_debugCenter, Color.green);
+
+            // Destination box
+            DrawDebugBox(
+                endCenter,
+                _debugCastBlocked ? Color.red : Color.green
+            );
+
+            // Cast direction
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawLine(_debugCenter, endCenter);
+
+            // Connect all eight corners of the boxes.
+            for (int x = -1; x <= 1; x += 2)
+            {
+                for (int y = -1; y <= 1; y += 2)
+                {
+                    for (int z = -1; z <= 1; z += 2)
+                    {
+                        Vector3 corner = _debugRotation * new Vector3(
+                            _debugHalfExtents.x * x,
+                            _debugHalfExtents.y * y,
+                            _debugHalfExtents.z * z
+                        );
+
+                        Gizmos.DrawLine(
+                            _debugCenter + corner,
+                            endCenter + corner
+                        );
+                    }
                 }
             }
         }
+
+        private void DrawDebugBox(Vector3 center, Color color)
+        {
+            Matrix4x4 previousMatrix = Gizmos.matrix;
+
+            Gizmos.color = color;
+
+            Gizmos.matrix = Matrix4x4.TRS(
+                center,
+                _debugRotation,
+                Vector3.one
+            );
+
+            Gizmos.DrawWireCube(
+                Vector3.zero,
+                _debugHalfExtents * 2f
+            );
+
+            Gizmos.matrix = previousMatrix;
+        }
+
+        #endregion
     }
-
-    private void DrawDebugBox(Vector3 center, Color color)
-    {
-        Matrix4x4 previousMatrix = Gizmos.matrix;
-
-        Gizmos.color = color;
-
-        Gizmos.matrix = Matrix4x4.TRS(
-            center,
-            _debugRotation,
-            Vector3.one
-        );
-
-        Gizmos.DrawWireCube(
-            Vector3.zero,
-            _debugHalfExtents * 2f
-        );
-
-        Gizmos.matrix = previousMatrix;
-    }
-
-    
 }
