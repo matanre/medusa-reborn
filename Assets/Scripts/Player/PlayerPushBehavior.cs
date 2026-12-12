@@ -130,6 +130,10 @@ namespace Assets.Scripts.Player
                          obstacleLayers, QueryTriggerInteraction.Ignore))
             {
                 if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<PushableObject>() == block) continue;
+                
+                Debug.LogWarning($"PLAYER PATH BLOCKED: {hit.collider.name} | " +
+                                $"Distance: {hit.distance:F3}", hit.collider);
+
                 return false;
             }
             return true;
