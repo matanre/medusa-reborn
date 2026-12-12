@@ -96,14 +96,20 @@ public class PushableObject : MonoBehaviour
         Vector3 center = _box.transform.TransformPoint(_box.center);
         Quaternion rotation = _box.transform.rotation;
 
+        CacheDebugCast(center, half, direction, rotation, distance);
+
         foreach (RaycastHit hit in Physics.BoxCastAll(center, half, direction,
                      rotation, distance, obstacleLayers, QueryTriggerInteraction.Ignore))
         {
             if (hit.collider.attachedRigidbody == _body || hit.transform.IsChildOf(player)) continue;
 
             Debug.LogWarning($"BLOCK PATH BLOCKED: {hit.collider.name} | " +
+                             $"Layer: {LayerMask.LayerToName(hit.collider.gameObject.layer)} | " +
                              $"Distance: {hit.distance:F3} | " +
-                             $"Requested: {distance:F3}", hit.collider);
+                             $"Requested: {distance:F3}",
+                             hit.collider);
+
+            _debugCastBlocked = true;
 
             return false;
         }
@@ -114,6 +120,7 @@ public class PushableObject : MonoBehaviour
             if (hit.attachedRigidbody == _body || hit.transform.IsChildOf(player)) continue;
 
             Debug.LogWarning($"BLOCK DESTINATION BLOCKED: {hit.name}", hit);
+            _debugCastBlocked = true;
 
             return false;
         }
@@ -206,5 +213,68 @@ public class PushableObject : MonoBehaviour
         _debugDirection = direction;
         _debugRotation = rotation;
         _debugDistance = distance;
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (!showPushGizmos || !_hasDebugCast)
+            return;
+
+        Vector3 endCenter =
+            _debugCenter + _debugDirection * _debugDistance;
+
+        // Starting box
+        DrawDebugBox(_debugCenter, Color.green);
+
+        // Destination box
+        DrawDebugBox(
+            endCenter,
+            _debugCastBlocked ? Color.red : Color.green
+        );
+
+        // Cast direction
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawLine(_debugCenter, endCenter);
+
+        // Connect all eight corners of the boxes.
+        for (int x = -1; x <= 1; x += 2)
+        {
+            for (int y = -1; y <= 1; y += 2)
+            {
+                for (int z = -1; z <= 1; z += 2)
+                {
+                    Vector3 corner = _debugRotation * new Vector3(
+                        _debugHalfExtents.x * x,
+                        _debugHalfExtents.y * y,
+                        _debugHalfExtents.z * z
+                    );
+
+                    Gizmos.DrawLine(
+                        _debugCenter + corner,
+                        endCenter + corner
+                    );
+                }
+            }
+        }
+    }
+
+    private void DrawDebugBox(Vector3 center, Color color)
+    {
+        Matrix4x4 previousMatrix = Gizmos.matrix;
+
+        Gizmos.color = color;
+
+        Gizmos.matrix = Matrix4x4.TRS(
+            center,
+            _debugRotation,
+            Vector3.one
+        );
+
+        Gizmos.DrawWireCube(
+            Vector3.zero,
+            _debugHalfExtents * 2f
+        );
+
+        Gizmos.matrix = previousMatrix;
     }
 }
