@@ -87,7 +87,8 @@ namespace Assets.Scripts.Interactables
         public bool IsFalling => State == PushableState.Falling;
         public Vector3 Position => _body.position;
 
-       
+        public BoxCollider PushCollider => _box;
+
         public bool IsPushLocked => _isPushLocked || _isPermanentlyLocked;
 
         public void Lock() => _isPushLocked = true;

@@ -175,25 +175,31 @@ namespace Assets.Scripts.Player
 
             if (!_animationStarted)
             {
-                // Capture the final player position after the initiating Move call.
-                _playerStart = transform.position;
                 transform.rotation = Quaternion.LookRotation(_direction);
             }
 
             if (!_animation.TryGetPushProgress(out float progress))
             {
                 _wait += Time.deltaTime;
-                if (_animationStarted || _wait > 2f) Finish();
+
+                if (_animationStarted || _wait > 2f)
+                    Finish();
+
                 return false;
             }
 
             if (!_animationStarted)
             {
+                AlignPushContact();
+
+                _playerStart = transform.position;
+
                 _animationStarted = true;
                 _cycleStart = 0f;
             }
 
             fraction = Mathf.Clamp01(progress - _cycleStart);
+
             return true;
         }
 
@@ -254,6 +260,27 @@ namespace Assets.Scripts.Player
 
             _cycleStart += 1f;
             return true;
+        }
+
+
+        private void AlignPushContact()
+        {
+            if (pushContactPoint == null || _block.PushCollider == null)
+                return;
+
+            Vector3 contact = pushContactPoint.position;
+
+            Vector3 surface = _block.PushCollider.ClosestPoint(contact);
+
+            float offset = Vector3.Dot(surface - contact, _direction);
+
+            offset = Mathf.Clamp(
+                offset,
+                -pushDetectionDistance,
+                pushDetectionDistance
+            );
+
+            _controller.Move(_direction * offset);
         }
 
         private void Finish()

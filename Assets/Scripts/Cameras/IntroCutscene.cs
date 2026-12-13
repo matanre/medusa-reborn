@@ -18,6 +18,10 @@ namespace Assets.Scripts.Cameras
         [SerializeField] private UnityEvent onIntroStarted;
         [SerializeField] private UnityEvent onIntroCompleted;
 
+        [Header("Debug")]
+        [SerializeField] private bool skipIntro;
+        [SerializeField] private Animator playerAnimator;
+
         public bool IsPlaying { get; private set; }
 
         private void Awake()
@@ -27,20 +31,28 @@ namespace Assets.Scripts.Cameras
 
         private void Start()
         {
+            if (skipIntro)
+            {
+                if (blendImmediately) BlendToGameplayRoutine(0);
+
+                playerAnimator.Play("Base Layer.Idle Walk Run Blend", 0, 0f);
+                onIntroCompleted.Invoke();
+                return;
+            }
+
+            if (blendImmediately) BlendToGameplayRoutine(blendDelayInSeconds);
             IsPlaying = true;
             onIntroStarted.Invoke();
-
-            if (blendImmediately) BlendToGameplayRoutine();
         }
 
-        internal void BlendToGameplayRoutine()
+        internal void BlendToGameplayRoutine(float delay)
         {
-            StartCoroutine(BlendToGameplay());
+            StartCoroutine(BlendToGameplay(delay));
         }
 
-        private IEnumerator BlendToGameplay()
+        private IEnumerator BlendToGameplay(float delay)
         {
-            yield return new WaitForSeconds(blendDelayInSeconds);
+            yield return new WaitForSeconds(delay);
 
             closeupCamera.Priority = inactivePriority;
         }
@@ -50,7 +62,7 @@ namespace Assets.Scripts.Cameras
             if (!IsPlaying)
                 return;
 
-            if (!blendImmediately) BlendToGameplayRoutine();
+            if (!blendImmediately) BlendToGameplayRoutine(blendDelayInSeconds);
 
             IsPlaying = false;
             onIntroCompleted.Invoke();
