@@ -1,4 +1,5 @@
 using System.Collections;
+using Assets.Scripts.Player;
 using UnityEngine;
 
 namespace Assets.Scripts.Checkpoints
@@ -10,6 +11,8 @@ namespace Assets.Scripts.Checkpoints
         [SerializeField] private Transform startingCheckpoint;
         [SerializeField] private float blackScreenDuration = 0.3f;
 
+        private FallDetector _fallDetector;
+
         private Transform _activeCheckpoint;
         private CharacterController _characterController;
         private bool _isRespawning;
@@ -18,6 +21,7 @@ namespace Assets.Scripts.Checkpoints
         {
             _activeCheckpoint = startingCheckpoint;
             _characterController = player.GetComponent<CharacterController>();
+            _fallDetector = player.GetComponent<FallDetector>();
         }
 
         public void SetCheckpoint(Transform checkpoint)
@@ -56,6 +60,16 @@ namespace Assets.Scripts.Checkpoints
             yield return screenFader.FadeIn();
 
             _isRespawning = false;
+        }
+
+        private void OnEnable()
+        {
+            _fallDetector.OnPlayerFell += Respawn;
+        }
+
+        private void OnDisable()
+        {
+            _fallDetector.OnPlayerFell -= Respawn;
         }
     }
 }
