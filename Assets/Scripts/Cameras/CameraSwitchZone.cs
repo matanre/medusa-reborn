@@ -1,8 +1,9 @@
-using Unity.Cinemachine;
-using UnityEngine;
-
 namespace Assets.Scripts.Cameras
 {
+    using UnityEngine;
+    using Unity.Cinemachine;
+
+
     [RequireComponent(typeof(Collider))]
     public class CameraSwitchZone : MonoBehaviour
     {

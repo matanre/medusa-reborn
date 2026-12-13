@@ -1,0 +1,15 @@
+using Assets.Scripts.Cameras;
+using UnityEngine;
+
+namespace Assets.Scripts.Animation
+{
+    public class IntroAnimationEvents : MonoBehaviour
+    {
+        [SerializeField] private IntroCutscene introCutscene;
+
+        public void CompleteIntro()
+        {
+            introCutscene.CompleteIntro();
+        }
+    }
+}

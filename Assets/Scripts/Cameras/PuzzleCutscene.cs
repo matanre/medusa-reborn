@@ -1,11 +1,12 @@
 using System.Collections;
 using Assets.Scripts.Interactables;
 using Unity.Cinemachine;
-using UnityEngine;
-using UnityEngine.Events;
 
 namespace Assets.Scripts.Cameras
 {
+    using UnityEngine;
+    using UnityEngine.Events;
+
     public class PuzzleCutscene : MonoBehaviour
     {
         [Header("Primary Camera")]
