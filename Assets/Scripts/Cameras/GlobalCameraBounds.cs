@@ -8,7 +8,7 @@ public class GlobalCameraBounds : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private BoxCollider boundsCollider;
-    [SerializeField] private CinemachineCamera introCamera;
+    [SerializeField] private CinemachineCamera[] constrainedCameras;
 
     [Header("Constraints")]
     [SerializeField] private bool constrainX = false;
@@ -41,11 +41,13 @@ public class GlobalCameraBounds : MonoBehaviour
         if (updatedBrain != brain)
             return;
 
-        if (pendingEnable &&
-            !brain.IsBlending &&
-            brain.ActiveVirtualCamera != null &&
-            (introCamera == null ||
-             brain.ActiveVirtualCamera != introCamera))
+        if (brain.IsBlending)
+            return;
+
+        if (!IsConstrainedCamera())
+            return;
+
+        if (pendingEnable)
         {
             boundsEnabled = true;
             pendingEnable = false;
@@ -55,6 +57,23 @@ public class GlobalCameraBounds : MonoBehaviour
             return;
 
         ApplyBounds();
+    }
+
+    private bool IsConstrainedCamera()
+    {
+        if (constrainedCameras == null)
+            return false;
+
+        foreach (CinemachineCamera camera in constrainedCameras)
+        {
+            if (camera != null &&
+                brain.ActiveVirtualCamera == camera)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void ApplyBounds()
