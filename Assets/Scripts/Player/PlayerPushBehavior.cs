@@ -40,11 +40,11 @@ namespace Assets.Scripts.Player
             _debugTimer += Time.deltaTime;
         }
 
-        public void BeginMovement(Vector3 direction, bool allowed)
-        {
-            _inputDirection = direction;
-            _allowPush = allowed && canPush && isActiveAndEnabled;
-        }
+        //public void BeginMovement(Vector3 direction, bool allowed)
+        //{
+        //    _inputDirection = direction;
+        //    _allowPush = allowed && canPush && isActiveAndEnabled;
+        //}
 
         public void TickPush(Vector3 input, bool repeatAllowed)
         {
@@ -69,59 +69,118 @@ namespace Assets.Scripts.Player
             CompletePushStep(input, repeatAllowed);
         }
 
-        private void OnControllerColliderHit(ControllerColliderHit hit)
+        //private void OnControllerColliderHit(ControllerColliderHit hit)
+        //{
+        //    bool debug = false;
+        //    if (Mathf.Abs(hit.normal.y) <= 0.5f && DebugTimePassed())
+        //    {
+        //        debug = true;
+        //        Debug.Log($"{name} Hit: {hit.collider.name}, Normal: {hit.normal}");
+        //    }
+
+        //    var block = hit.collider.GetComponentInParent<PushableObject>();
+        //    if (block != null && DebugTimePassed())
+        //    {
+        //        debug = true;
+        //        Debug.Log(
+        //            $"AllowPush: {_allowPush}, " +
+        //            $"IsPushing: {IsPushing}, " +
+        //            $"InputDirection: {_inputDirection}, " +
+        //            $"CanPush: {canPush}, " +
+        //            $"Layer: {LayerMask.LayerToName(block.gameObject.layer)}"
+        //        );
+        //    }
+
+        //    if (debug)
+        //    {
+        //        _debugTimer = 0;
+        //        debug = false;
+        //    }
+
+        //    // double-verify push is allowed
+        //    if (!_allowPush || IsPushing || _inputDirection.sqrMagnitude < 0.01f) return;
+        //    if (block == null || (pushableLayers.value & (1 << block.gameObject.layer)) == 0) return;
+
+        //    // This prevents Medusa from pushing a block by standing or landing on top of it.
+        //    if (Mathf.Abs(hit.normal.y) > 0.5f) return;
+
+        //    // Direction snapping - Left(+X) // Right(-X) // Fwd(+Z) // Back(-Z)
+        //    Vector3 direction = Mathf.Abs(_inputDirection.x) >= Mathf.Abs(_inputDirection.z)
+        //        ? Vector3.right * Mathf.Sign(_inputDirection.x)
+        //        : Vector3.forward * Mathf.Sign(_inputDirection.z);
+
+        //    // The first checks that Medusa is pushing into the block's surface.
+        //    // The second checks that the player's input is sufficiently aligned with the chosen grid direction.
+        //    // A dot product of 1 means perfect alignment, 0 means perpendicular, and -1 means opposite directions.
+        //    // This prevents accidental sideways pushes and pushes initiated by excessively diagonal movement.
+        //    if (Vector3.Dot(direction, -hit.normal) < 0.85f ||
+        //        Vector3.Dot(direction, _inputDirection.normalized) < 0.9f) return;
+
+        //    // Defer actual movement until the next Update, outside the collision callback.
+        //    if (!Reserve(block, direction)) return;
+
+        //    _animationStarted = false;
+        //    _wait = 0f;
+        //    IsPushing = true;
+        //}
+
+        public void BeginMovement(Vector3 direction, bool allowed)
         {
-            bool debug = false;
-            if (Mathf.Abs(hit.normal.y) <= 0.5f && DebugTimePassed())
+            _inputDirection = direction;
+            _allowPush = allowed && canPush && isActiveAndEnabled;
+
+            DetectPushContact();
+        }
+
+        private void DetectPushContact()
+        {
+            if (!_allowPush || IsPushing || pushContactPoint == null)
+                return;
+
+            if (_inputDirection.sqrMagnitude < 0.01f)
+                return;
+
+            Vector3 direction =
+                Mathf.Abs(_inputDirection.x) >= Mathf.Abs(_inputDirection.z)
+                    ? Vector3.right * Mathf.Sign(_inputDirection.x)
+                    : Vector3.forward * Mathf.Sign(_inputDirection.z);
+
+            if (Vector3.Dot(direction, _inputDirection.normalized) < 0.9f)
+                return;
+
+            if (Vector3.Dot(transform.forward, direction) < 0.95f)
+                return;
+
+            Collider[] hits = Physics.OverlapSphere(
+                pushContactPoint.position,
+                pushDetectionDistance,
+                ~0,
+                QueryTriggerInteraction.Ignore
+            );
+
+            foreach (Collider hit in hits)
             {
-                debug = true;
-                Debug.Log($"{name} Hit: {hit.collider.name}, Normal: {hit.normal}");
+                var block = hit.GetComponentInParent<PushableObject>();
+
+                if (block == null)
+                    continue;
+
+                if ((pushableLayers.value & (1 << block.gameObject.layer)) == 0)
+                    continue;
+
+                if (Vector3.Dot(direction,
+                    hit.bounds.center - transform.position) <= 0f)
+                    continue;
+
+                if (!Reserve(block, direction))
+                    continue;
+
+                _animationStarted = false;
+                _wait = 0f;
+                IsPushing = true;
+
+                return;
             }
-
-            var block = hit.collider.GetComponentInParent<PushableObject>();
-            if (block != null && DebugTimePassed())
-            {
-                debug = true;
-                Debug.Log(
-                    $"AllowPush: {_allowPush}, " +
-                    $"IsPushing: {IsPushing}, " +
-                    $"InputDirection: {_inputDirection}, " +
-                    $"CanPush: {canPush}, " +
-                    $"Layer: {LayerMask.LayerToName(block.gameObject.layer)}"
-                );
-            }
-
-            if (debug)
-            {
-                _debugTimer = 0;
-                debug = false;
-            }
-
-            // double-verify push is allowed
-            if (!_allowPush || IsPushing || _inputDirection.sqrMagnitude < 0.01f) return;
-            if (block == null || (pushableLayers.value & (1 << block.gameObject.layer)) == 0) return;
-
-            // This prevents Medusa from pushing a block by standing or landing on top of it.
-            if (Mathf.Abs(hit.normal.y) > 0.5f) return;
-
-            // Direction snapping - Left(+X) // Right(-X) // Fwd(+Z) // Back(-Z)
-            Vector3 direction = Mathf.Abs(_inputDirection.x) >= Mathf.Abs(_inputDirection.z)
-                ? Vector3.right * Mathf.Sign(_inputDirection.x)
-                : Vector3.forward * Mathf.Sign(_inputDirection.z);
-
-            // The first checks that Medusa is pushing into the block's surface.
-            // The second checks that the player's input is sufficiently aligned with the chosen grid direction.
-            // A dot product of 1 means perfect alignment, 0 means perpendicular, and -1 means opposite directions.
-            // This prevents accidental sideways pushes and pushes initiated by excessively diagonal movement.
-            if (Vector3.Dot(direction, -hit.normal) < 0.85f ||
-                Vector3.Dot(direction, _inputDirection.normalized) < 0.9f) return;
-
-            // Defer actual movement until the next Update, outside the collision callback.
-            if (!Reserve(block, direction)) return;
-
-            _animationStarted = false;
-            _wait = 0f;
-            IsPushing = true;
         }
 
         private bool Reserve(PushableObject block, Vector3 direction)
@@ -190,7 +249,7 @@ namespace Assets.Scripts.Player
 
             if (!_animationStarted)
             {
-                AlignPushContact();
+                //AlignPushContact();
 
                 _playerStart = transform.position;
 
@@ -263,25 +322,32 @@ namespace Assets.Scripts.Player
         }
 
 
-        private void AlignPushContact()
-        {
-            if (pushContactPoint == null || _block.PushCollider == null)
-                return;
+        //private void AlignPushContact()
+        //{
+        //    if (pushContactPoint == null || _block.PushCollider == null)
+        //        return;
 
-            Vector3 contact = pushContactPoint.position;
+        //    Vector3 contact = pushContactPoint.position;
 
-            Vector3 surface = _block.PushCollider.ClosestPoint(contact);
+        //    Vector3 origin = contact - _direction * 2f;
 
-            float offset = Vector3.Dot(surface - contact, _direction);
+        //    Ray ray = new Ray(origin, _direction);
 
-            offset = Mathf.Clamp(
-                offset,
-                -pushDetectionDistance,
-                pushDetectionDistance
-            );
+        //    if (!_block.PushCollider.Raycast(ray, out RaycastHit hit, 4f))
+        //        return;
 
-            _controller.Move(_direction * offset);
-        }
+        //    float offset = Vector3.Dot(hit.point - contact, _direction);
+
+        //    offset = Mathf.Clamp(
+        //        offset,
+        //        -pushDetectionDistance,
+        //        pushDetectionDistance
+        //    );
+
+        //    Debug.Log($"Push contact offset: {offset:F3}");
+
+        //    _controller.Move(_direction * offset);
+        //}
 
         private void Finish()
         {
@@ -300,6 +366,19 @@ namespace Assets.Scripts.Player
         private bool DebugTimePassed()
         {
             return _debugTimer >= DEBUG_SPAM_THRESHOLD;
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (pushContactPoint == null)
+                return;
+
+            Gizmos.color = Color.magenta;
+
+            Gizmos.DrawWireSphere(
+                pushContactPoint.position,
+                pushDetectionDistance
+            );
         }
     }
 }
