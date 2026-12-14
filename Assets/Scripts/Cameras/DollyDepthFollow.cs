@@ -8,6 +8,7 @@ namespace Assets.Scripts.Cameras
 
         [Header("Depth Settings")]
         [SerializeField] private float zThreshold = 8f;
+        [SerializeField] private float xThreshold = 25f;
         [SerializeField] private float targetSplineZ = 8f;
         [SerializeField] private float smoothTime = 0.5f;
 
@@ -21,7 +22,7 @@ namespace Assets.Scripts.Cameras
 
         private void Update()
         {
-            float targetZ = player.position.z >= zThreshold
+            float targetZ = player.position.z >= zThreshold && player.position.x < xThreshold
                 ? targetSplineZ
                 : _originalZ;
 

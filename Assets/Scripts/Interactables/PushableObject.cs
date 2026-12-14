@@ -27,9 +27,10 @@ namespace Assets.Scripts.Interactables
         private RigidbodyConstraints _originalConstraints;
         private float _settledTime;
         private Vector3 _lastPushDirection;
-        //private float _nextAllowedPushTime;
         private bool _isPushLocked;
         private bool _isPermanentlyLocked;
+
+        private float _nextPushTime;
 
         #endregion
 
@@ -38,9 +39,9 @@ namespace Assets.Scripts.Interactables
         [SerializeField] private PushDirectionRestriction directionRestriction;
         [SerializeField, Min(0.001f)] private float clearance = 0.02f;
 
-        //[Header("Push Cooldown")]
-        //[SerializeField, Min(0f)]
-        //private float pushCooldown = 0f;
+        [Header("Push Cooldown")]
+        [SerializeField, Min(0f)]
+        private float pushCooldown = 0f;
 
         [Header("Falling")]
         [SerializeField] private LayerMask groundLayers;
@@ -55,6 +56,7 @@ namespace Assets.Scripts.Interactables
         [SerializeField] private UnityEvent<Vector3> onPushCompleted = new();
         [SerializeField] private UnityEvent onFallStarted = new();
         [SerializeField] private UnityEvent onLanded = new();
+
         #endregion
 
 
@@ -95,6 +97,9 @@ namespace Assets.Scripts.Interactables
         public void Unlock() => _isPushLocked = false;
         public void LockPermanently() => _isPermanentlyLocked = true;
 
+        public bool IsOnCooldown => Time.time < _nextPushTime;
+
+
         #endregion
 
         void Awake()
@@ -131,8 +136,8 @@ namespace Assets.Scripts.Interactables
             if (IsPushLocked)
                 return false;
 
-            //if (Time.time < _nextAllowedPushTime)
-            //    return false;
+            if (IsOnCooldown)
+                return false;
 
             if (!isActiveAndEnabled || owner == null || _owner != null ||
                 State != PushableState.Idle) return false;
@@ -183,7 +188,7 @@ namespace Assets.Scripts.Interactables
 
         internal void NotifyPushCompleted()
         {
-            //_nextAllowedPushTime = Time.time + pushCooldown;
+            _nextPushTime = Time.time + pushCooldown;
 
             onPushCompleted.Invoke(_lastPushDirection);
 

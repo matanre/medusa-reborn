@@ -1,6 +1,8 @@
+using System.Collections;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.EnhancedTouch;
 #endif
 
 namespace Assets.Scripts.Player
@@ -12,31 +14,31 @@ namespace Assets.Scripts.Player
 		public Vector2 look;
 		public bool jump;
 		public bool sprint;
-        public bool crawl;
+		public bool crawl;
 
 		[Header("Movement Settings")]
 		public bool analogMovement;
 		public bool lookFromTouch;
 
-        [Header("Mouse Cursor Settings")]
+		[Header("Mouse Cursor Settings")]
 		public bool cursorLocked = true;
 		public bool cursorInputForLook = true;
 
-        private bool _crawlToggleRequested;
+		private bool _crawlToggleRequested;
 
 #if ENABLE_INPUT_SYSTEM
-        public void OnMove(InputValue value)
+		public void OnMove(InputValue value)
 		{
 			MoveInput(value.Get<Vector2>());
 		}
 
 		public void OnLook(InputValue value)
 		{
-			if (cursorInputForLook)
-			{
-				lookFromTouch = false;
-				LookInput(value.Get<Vector2>());
-			}
+			//if (cursorInputForLook)
+			//{
+			//	lookFromTouch = false;
+			//	LookInput(value.Get<Vector2>());
+			//}
 		}
 
 		public void OnJump(InputValue value)
@@ -44,20 +46,20 @@ namespace Assets.Scripts.Player
 			JumpInput(value.isPressed);
 		}
 
-        public void OnCrouch(InputValue value)
-        {
+		public void OnCrouch(InputValue value)
+		{
 			if (value.isPressed)
-                _crawlToggleRequested = true;
-        }
+				_crawlToggleRequested = true;
+		}
 
-        public bool ConsumeCrawlRequest()
-        {
-            bool requested = _crawlToggleRequested;
-            _crawlToggleRequested = false;
-            return requested;
-        }
+		public bool ConsumeCrawlRequest()
+		{
+			bool requested = _crawlToggleRequested;
+			_crawlToggleRequested = false;
+			return requested;
+		}
 
-        public void OnSprint(InputValue value)
+		public void OnSprint(InputValue value)
 		{
 			SprintInput(value.isPressed);
 		}
@@ -67,7 +69,7 @@ namespace Assets.Scripts.Player
 		public void MoveInput(Vector2 newMoveDirection)
 		{
 			move = newMoveDirection;
-		} 
+		}
 
 		public void LookInput(Vector2 newLookDirection)
 		{
@@ -80,15 +82,15 @@ namespace Assets.Scripts.Player
 		}
 
 		public void CrawlInput(bool newCrawlState)
-        {
-            crawl = newCrawlState;
-        }
+		{
+			crawl = newCrawlState;
+		}
 
-        public void SprintInput(bool newSprintState)
+		public void SprintInput(bool newSprintState)
 		{
 			sprint = newSprintState;
 		}
-		
+
 		private void OnApplicationFocus(bool hasFocus)
 		{
 			SetCursorState(cursorLocked);
@@ -99,5 +101,4 @@ namespace Assets.Scripts.Player
 			Cursor.lockState = newState ? CursorLockMode.Locked : CursorLockMode.None;
 		}
 	}
-	
 }
