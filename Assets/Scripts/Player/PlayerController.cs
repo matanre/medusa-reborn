@@ -180,7 +180,8 @@ namespace Assets.Scripts.Player
 
         void LateUpdate()
         {
-            CameraRotation();
+            // TODO: enable lookAt if needed, disabled for simplicity
+            //CameraRotation();
         }
 
         //// --------------- PUBLIC
