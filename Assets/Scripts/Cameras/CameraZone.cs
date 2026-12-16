@@ -1,3 +1,4 @@
+
 namespace Assets.Scripts.Cameras
 {
     using UnityEngine;
@@ -8,6 +9,8 @@ namespace Assets.Scripts.Cameras
     public class CameraZone : MonoBehaviour
     {
         [SerializeField] private CinemachineCamera zoneCamera;
+        [SerializeField] private CinemachineCamera defaultCamera;
+
         [SerializeField] private int activePriority = 10;
         [SerializeField] private int inactivePriority = 0;
 
@@ -30,6 +33,9 @@ namespace Assets.Scripts.Cameras
                 return;
 
             zoneCamera.Priority = inactivePriority;
+
+            if (defaultCamera != null)
+                defaultCamera.Priority = activePriority;
         }
     }
 }

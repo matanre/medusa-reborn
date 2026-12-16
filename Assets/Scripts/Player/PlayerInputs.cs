@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using Assets.Scripts.Cameras;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -26,13 +28,33 @@ namespace Assets.Scripts.Player
 
 		private bool _crawlToggleRequested;
 
-#if ENABLE_INPUT_SYSTEM
-		public void OnMove(InputValue value)
-		{
-			MoveInput(value.Get<Vector2>());
-		}
+		/// <summary>
+		/// Invokes whenever the player STARTS moving (from idle/cutscene)
+		/// </summary>
+        public event Action OnLocomotionStarted;
+        private bool _isLocomoting;
 
-		public void OnLook(InputValue value)
+#if ENABLE_INPUT_SYSTEM
+        public void OnMove(InputValue value)
+        {
+            Vector2 input = value.Get<Vector2>();
+
+            bool hasMovementInput = input.sqrMagnitude > 0.01f;
+
+            if (hasMovementInput && !_isLocomoting)
+            {
+                _isLocomoting = true;
+                OnLocomotionStarted?.Invoke();
+            }
+            else if (!hasMovementInput)
+            {
+                _isLocomoting = false;
+            }
+
+            MoveInput(input);
+        }
+
+        public void OnLook(InputValue value)
 		{
 			//if (cursorInputForLook)
 			//{

@@ -1,9 +1,10 @@
 namespace Assets.Scripts.Cameras
 {
+    using System.Collections;
+    using Assets.Scripts.Player;
+    using Unity.Cinemachine;
     using UnityEngine;
     using UnityEngine.Events;
-    using Unity.Cinemachine;
-    using System.Collections;
 
     public class IntroCutscene : MonoBehaviour
     {
@@ -17,10 +18,14 @@ namespace Assets.Scripts.Cameras
         [Header("Events")]
         [SerializeField] private UnityEvent onIntroStarted;
         [SerializeField] private UnityEvent onIntroCompleted;
+        [SerializeField] private PlayerInputs player;
 
         [Header("Debug")]
         [SerializeField] private bool skipIntro;
         [SerializeField] private Animator playerAnimator;
+
+        private static readonly int LocomotionState =
+            Animator.StringToHash("Base Layer.Idle Walk Run Blend");
 
         public bool IsPlaying { get; private set; }
 
@@ -45,6 +50,16 @@ namespace Assets.Scripts.Cameras
             onIntroStarted.Invoke();
         }
 
+        private void OnEnable()
+        {
+            player.OnLocomotionStarted += CompleteIntro;
+        }
+
+        private void OnDisable()
+        {
+            player.OnLocomotionStarted -= CompleteIntro;
+        }
+
         internal void BlendToGameplayRoutine(float delay)
         {
             StartCoroutine(BlendToGameplay(delay));
@@ -61,6 +76,8 @@ namespace Assets.Scripts.Cameras
         {
             if (!IsPlaying)
                 return;
+
+            playerAnimator.CrossFadeInFixedTime(LocomotionState, 0.25f);
 
             if (!blendImmediately) BlendToGameplayRoutine(blendDelayInSeconds);
 

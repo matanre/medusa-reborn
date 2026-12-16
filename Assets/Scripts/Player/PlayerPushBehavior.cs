@@ -12,7 +12,7 @@ namespace Assets.Scripts.Player
         [SerializeField] private LayerMask pushableLayers;
 
         public bool canPush = true;
-        [SerializeField, Min(0.01f)] private float pushDistance = 1f;
+        //[SerializeField, Min(0.01f)] private float pushDistance = 1f;
         [SerializeField] private LayerMask obstacleLayers = ~0;
         [SerializeField, Min(0.001f)] private float clearance = 0.02f;
         public bool IsPushing { get; private set; }
@@ -21,6 +21,7 @@ namespace Assets.Scripts.Player
         private PlayerAnimationController _animation;
         private PushableObject _block;
         private Vector3 _direction, _blockStart, _playerStart, _inputDirection;
+        private float _pushDistance;
         private bool _allowPush;
         private float _cycleStart, _wait;
         private bool _animationStarted;
@@ -191,7 +192,7 @@ namespace Assets.Scripts.Player
                 return false;
             }
 
-            if (!block.TryReserve(this, direction, pushDistance, transform, obstacleLayers))
+            if (!block.TryReserve(this, direction, transform, obstacleLayers))
             {
                 Debug.LogWarning("PUSH FAILED: Block reservation rejected");
                 return false;
@@ -199,6 +200,7 @@ namespace Assets.Scripts.Player
 
             Debug.Log("PUSH RESERVATION SUCCESSFUL");
 
+            _pushDistance = block.PushDistance;
             _block = block;
             _direction = direction;
             _blockStart = block.Position;
@@ -215,7 +217,7 @@ namespace Assets.Scripts.Player
             float segment = Mathf.Max(0f, _controller.height * 0.5f - _controller.radius);
             Vector3 center = transform.TransformPoint(_controller.center);
             foreach (var hit in Physics.CapsuleCastAll(center - Vector3.up * segment,
-                         center + Vector3.up * segment, radius, direction, pushDistance,
+                         center + Vector3.up * segment, radius, direction, _pushDistance,
                          obstacleLayers, QueryTriggerInteraction.Ignore))
             {
                 if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<PushableObject>() == block) continue;
@@ -264,7 +266,7 @@ namespace Assets.Scripts.Player
 
         private bool TryMovePushStep(float fraction)
         {
-            Vector3 displacement = _direction * (pushDistance * fraction);
+            Vector3 displacement = _direction * (_pushDistance * fraction);
             Vector3 previousBlock = _block.Position;
             Vector3 previousPlayer = transform.position;
 

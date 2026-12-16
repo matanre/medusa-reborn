@@ -1,7 +1,6 @@
 using System.Collections;
 using Assets.Scripts.Interactables;
 using Unity.Cinemachine;
-using UnityEngine;
 using UnityEngine.Events;
 
 namespace Assets.Scripts.Cameras

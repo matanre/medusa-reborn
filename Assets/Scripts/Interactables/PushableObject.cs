@@ -36,8 +36,14 @@ namespace Assets.Scripts.Interactables
 
         #region Inspector-Set Members
 
+        
+
+        [Header("Movement")]
+        [SerializeField, Min(0.01f)]
+        private float pushDistance = 0.5f;
         [SerializeField] private PushDirectionRestriction directionRestriction;
         [SerializeField, Min(0.001f)] private float clearance = 0.02f;
+        
 
         [Header("Push Cooldown")]
         [SerializeField, Min(0f)]
@@ -76,6 +82,7 @@ namespace Assets.Scripts.Interactables
 
         #region Public Properties
 
+        public float PushDistance => pushDistance;
         private PushableState _state;
         public PushableState State
         {
@@ -130,8 +137,7 @@ namespace Assets.Scripts.Interactables
 
         #region Public Methods
 
-        public bool TryReserve(Object owner, Vector3 direction, float distance,
-            Transform player, LayerMask obstacleLayers)
+        public bool TryReserve(Object owner, Vector3 direction, Transform player, LayerMask obstacleLayers)
         {
             if (IsPushLocked)
                 return false;
@@ -150,7 +156,7 @@ namespace Assets.Scripts.Interactables
                 BeginFalling();
                 return false;
             }
-            if (!IsPathClear(direction, distance, player, obstacleLayers)) return false;
+            if (!IsPathClear(direction, PushDistance, player, obstacleLayers)) return false;
 
             _owner = owner;
             State = PushableState.Pushing;
