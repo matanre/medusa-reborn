@@ -4,6 +4,11 @@ using UnityEngine.Events;
 
 namespace Assets.Scripts.Interactables
 {
+    public enum PushMode
+    {
+        Discrete,
+        Continuous
+    }
     public enum PushableState { Idle, Pushing, Falling }
     public enum PushDirectionRestriction
     {
@@ -36,14 +41,17 @@ namespace Assets.Scripts.Interactables
 
         #region Inspector-Set Members
 
-        
+
+        [SerializeField] private PushMode pushMode = PushMode.Discrete;
 
         [Header("Movement")]
         [SerializeField, Min(0.01f)]
         private float pushDistance = 0.5f;
+        [SerializeField, Min(0.01f)]
+        private float pushSpeed = 1.0f;
         [SerializeField] private PushDirectionRestriction directionRestriction;
         [SerializeField, Min(0.001f)] private float clearance = 0.02f;
-        
+
 
         [Header("Push Cooldown")]
         [SerializeField, Min(0f)]
@@ -82,7 +90,9 @@ namespace Assets.Scripts.Interactables
 
         #region Public Properties
 
+        public PushMode Mode => pushMode;
         public float PushDistance => pushDistance;
+        public float PushSpeed => pushSpeed;
         private PushableState _state;
         public PushableState State
         {
@@ -156,7 +166,11 @@ namespace Assets.Scripts.Interactables
                 BeginFalling();
                 return false;
             }
-            if (!IsPathClear(direction, PushDistance, player, obstacleLayers)) return false;
+            // Discrete pushes reserve the entire step up front.
+            // Continuous pushes validate only the distance they are about to move.
+            if (Mode == PushMode.Discrete &&
+                !IsPathClear(direction, PushDistance, player, obstacleLayers))
+                return false;
 
             _owner = owner;
             State = PushableState.Pushing;
@@ -181,6 +195,12 @@ namespace Assets.Scripts.Interactables
             State = PushableState.Idle;
             // Support is evaluated before another push can be reserved.
             // FixedUpdate also handles aborted pushes and idle objects.
+        }
+
+        internal bool CanMoveDistance(Vector3 direction, float distance,
+            Transform player, LayerMask obstacleLayers)
+        {
+            return IsPathClear(direction, distance, player, obstacleLayers);
         }
 
         #endregion

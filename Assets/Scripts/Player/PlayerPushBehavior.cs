@@ -23,11 +23,12 @@ namespace Assets.Scripts.Player
         private Vector3 _direction, _blockStart, _playerStart, _inputDirection;
         private float _pushDistance;
         private bool _allowPush;
+        private bool _continuousMoved;
         private float _cycleStart, _wait;
         private bool _animationStarted;
         private bool _pushStartEventFired;
         private float _debugTimer;
-        
+
         private const float DEBUG_SPAM_THRESHOLD = 0.5f;
 
         void Awake()
@@ -54,6 +55,12 @@ namespace Assets.Scripts.Player
             if (_block == null)
             {
                 Finish();
+                return;
+            }
+
+            if (_block.Mode == PushMode.Continuous)
+            {
+                TickContinuousPush(input, repeatAllowed);
                 return;
             }
 
@@ -186,7 +193,10 @@ namespace Assets.Scripts.Player
 
         private bool Reserve(PushableObject block, Vector3 direction)
         {
-            if (!PlayerPathClear(block, direction))
+            // A discrete step needs room for its full animation-driven distance.
+            // Continuous movement checks clearance incrementally every frame.
+            if (block.Mode == PushMode.Discrete &&
+                !PlayerPathClear(block, direction, block.PushDistance))
             {
                 Debug.LogWarning("PUSH FAILED: Player path obstructed");
                 return false;
@@ -207,27 +217,85 @@ namespace Assets.Scripts.Player
             _playerStart = transform.position;
 
             _pushStartEventFired = false;
+            _continuousMoved = false;
 
             return true;
         }
 
-        private bool PlayerPathClear(PushableObject block, Vector3 direction)
+        private bool PlayerPathClear(PushableObject block, Vector3 direction, float distance)
         {
             float radius = Mathf.Max(0.001f, _controller.radius - clearance);
             float segment = Mathf.Max(0f, _controller.height * 0.5f - _controller.radius);
             Vector3 center = transform.TransformPoint(_controller.center);
             foreach (var hit in Physics.CapsuleCastAll(center - Vector3.up * segment,
-                         center + Vector3.up * segment, radius, direction, _pushDistance,
+                         center + Vector3.up * segment, radius, direction, distance,
                          obstacleLayers, QueryTriggerInteraction.Ignore))
             {
                 if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<PushableObject>() == block) continue;
-                
+
                 Debug.LogWarning($"PLAYER PATH BLOCKED: {hit.collider.name} | " +
                                 $"Distance: {hit.distance:F3}", hit.collider);
 
                 return false;
             }
             return true;
+        }
+
+        private void TickContinuousPush(Vector3 input, bool repeatAllowed)
+        {
+            if (!repeatAllowed || !canPush ||
+                input.sqrMagnitude < 0.01f ||
+                Vector3.Dot(input.normalized, _direction) <= 0.9f)
+            {
+                Finish();
+                return;
+            }
+
+            // Face the push direction once, then move at a constant world-space speed.
+            if (!_animationStarted)
+            {
+                transform.rotation = Quaternion.LookRotation(_direction);
+                _animationStarted = true;
+            }
+
+            float distance = _block.PushSpeed * Time.deltaTime;
+            if (distance <= 0f)
+                return;
+
+            // Stop before moving into an obstacle. This check is intentionally
+            // incremental, so a wall does not prevent starting a continuous push.
+            if (!_block.CanMoveDistance(_direction, distance, transform, obstacleLayers))
+            {
+                Finish();
+                return;
+            }
+
+            Vector3 previousBlock = _block.Position;
+            Vector3 previousPlayer = transform.position;
+            Vector3 displacement = _direction * distance;
+
+            _block.SetPosition(this, previousBlock + displacement);
+            _controller.Move(displacement);
+
+            // CharacterController may be stopped or deflected by a collision.
+            if (Vector3.Distance(transform.position, previousPlayer + displacement) > 0.025f)
+            {
+                _controller.Move(previousPlayer - transform.position);
+                _block.SetPosition(this, previousBlock);
+                Finish();
+                return;
+            }
+
+            if (!_pushStartEventFired)
+            {
+                _pushStartEventFired = true;
+                _continuousMoved = true;
+                _block.NotifyPushStarted();
+            }
+            else
+            {
+                _continuousMoved = true;
+            }
         }
 
         private bool TryGetPushProgress(out float fraction)
@@ -323,44 +391,28 @@ namespace Assets.Scripts.Player
             return true;
         }
 
-
-        //private void AlignPushContact()
-        //{
-        //    if (pushContactPoint == null || _block.PushCollider == null)
-        //        return;
-
-        //    Vector3 contact = pushContactPoint.position;
-
-        //    Vector3 origin = contact - _direction * 2f;
-
-        //    Ray ray = new Ray(origin, _direction);
-
-        //    if (!_block.PushCollider.Raycast(ray, out RaycastHit hit, 4f))
-        //        return;
-
-        //    float offset = Vector3.Dot(hit.point - contact, _direction);
-
-        //    offset = Mathf.Clamp(
-        //        offset,
-        //        -pushDetectionDistance,
-        //        pushDetectionDistance
-        //    );
-
-        //    Debug.Log($"Push contact offset: {offset:F3}");
-
-        //    _controller.Move(_direction * offset);
-        //}
-
         private void Finish()
         {
             IsPushing = false;
             _allowPush = false;
             _animationStarted = false;
 
-            if (_block != null)
-                _block.Release(this);
+            PushableObject block = _block;
+            bool completeContinuousSession =
+                block != null &&
+                block.Mode == PushMode.Continuous &&
+                _continuousMoved;
+
+            if (block != null)
+                block.Release(this);
 
             _block = null;
+            _continuousMoved = false;
+
+            // Continuous pushing is one session: notify completion once when
+            // the player releases, loses permission, or reaches an obstruction.
+            if (completeContinuousSession && block != null && block.isActiveAndEnabled)
+                block.NotifyPushCompleted();
         }
 
         private void OnDisable() => Finish();

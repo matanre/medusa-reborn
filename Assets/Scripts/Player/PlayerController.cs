@@ -184,22 +184,6 @@ namespace Assets.Scripts.Player
             //CameraRotation();
         }
 
-        //// --------------- PUBLIC
-
-        //public void LockInput()
-        //{
-        //    IsInputLocked = true;
-        //    _pushBehavior.canPush = false;
-        //}
-
-        //public void UnlockInput()
-        //{
-        //    IsInputLocked = false;
-        //    _pushBehavior.canPush = true;
-        //}
-
-        //// --------------- PRIVATE
-
         private void GroundedCheck()
         {
             // set sphere position, with offset

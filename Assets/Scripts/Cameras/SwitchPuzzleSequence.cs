@@ -48,15 +48,13 @@ namespace Assets.Scripts.Cameras
         {
             playerInput.DeactivateInput();
 
-            // 1. Press the switch.
-            yield return MoveSwitchPart(
-                originalPartPosition - Vector3.up * pressDistance
-            );
-
-            // 2. Focus the camera on the switch.
+            // 1. Focus the camera on the switch.
             gameplayCamera.Priority.Value = 10;
             switchCamera.Priority.Value = 20;
             doorCamera.Priority.Value = 0;
+
+            // 2. Press the switch.
+            yield return MoveSwitchPart(originalPartPosition - Vector3.up * pressDistance);
 
             yield return WaitForCamera(switchCamera);
 
