@@ -1,4 +1,5 @@
 using Assets.Scripts.Player;
+using Assets.Scripts.Player.Gaze;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -88,6 +89,7 @@ namespace Assets.Scripts.Player
 
         private PlayerPushBehavior _pushBehavior;
         private PlayerCrawlBehavior _crawlBehavior;
+        private GazeBehavior _gazeBehavior;
 
         public float TargetSpeed { get; private set; }
         public float MotionSpeed { get; private set; }
@@ -100,7 +102,8 @@ namespace Assets.Scripts.Player
         public bool IsCrawling => _crawlBehavior != null && _crawlBehavior.IsCrawling;
         public bool CanCrawl => Grounded && !IsPushing && !_input.sprint;
 
-        //public bool IsInputLocked { get; private set; }
+        public bool IsGazeActivated => _gazeBehavior != null && _gazeBehavior.IsActivated;
+        public bool CanGaze => Grounded && _gazeBehavior.CanDoGaze && !_input.sprint && !_crawlBehavior.IsCrawling && !_pushBehavior.IsPushing;
 
 #if ENABLE_INPUT_SYSTEM
         private PlayerInput _playerInput;
@@ -173,6 +176,10 @@ namespace Assets.Scripts.Player
 
             if (crawlRequested && _crawlBehavior != null)
                 _crawlBehavior.ToggleCrawl(Grounded, IsPushing, _input.sprint);
+
+            bool gazeRequested = _input.ConsumeGazeRequest();
+            if (CanGaze)
+                _gazeBehavior.DoGaze();
 
             JumpAndGravity();
             Move();

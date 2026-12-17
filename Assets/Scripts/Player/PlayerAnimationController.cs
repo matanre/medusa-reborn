@@ -78,6 +78,11 @@ namespace Assets.Scripts.Player
             _animator.SetBool(_animIDFreeFall, _controller.IsFreeFalling);
             _animator.SetBool(_animIDPushing, _controller.IsPushing);
             _animator.SetBool(_animIDCrawling, _controller.IsCrawling);
+
+            if (_controller.IsGazeActivated)
+            {
+                _animator.SetTrigger(_animIDStoneGaze);
+            }
         }
 
         private void OnFootstep(AnimationEvent animationEvent)
