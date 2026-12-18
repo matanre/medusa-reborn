@@ -17,6 +17,7 @@ namespace Assets.Scripts.Player
 		public bool jump;
 		public bool sprint;
 		public bool crawl;
+		public bool gaze;
 
 		[Header("Movement Settings")]
 		public bool analogMovement;
@@ -85,10 +86,22 @@ namespace Assets.Scripts.Player
 		{
 			SprintInput(value.isPressed);
 		}
+
+        public void OnAttack(InputValue value)
+        {
+            GazeInput(value.isPressed);
+        }
+
+        public bool ConsumeGazeRequest()
+        {
+            bool requested = gaze;
+            gaze = false;
+            return requested;
+        }
 #endif
 
 
-		public void MoveInput(Vector2 newMoveDirection)
+        public void MoveInput(Vector2 newMoveDirection)
 		{
 			move = newMoveDirection;
 		}
@@ -113,7 +126,15 @@ namespace Assets.Scripts.Player
 			sprint = newSprintState;
 		}
 
-		private void OnApplicationFocus(bool hasFocus)
+        private void GazeInput(bool isPressed)
+        {
+            if (isPressed)
+                gaze = true;
+        }
+
+        
+
+        private void OnApplicationFocus(bool hasFocus)
 		{
 			SetCursorState(cursorLocked);
 		}
