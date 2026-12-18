@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-namespace Assets.Scripts.Player.Gaze
+namespace Assets.Scripts.Player
 {
     public class GazeVisuals : MonoBehaviour
     {

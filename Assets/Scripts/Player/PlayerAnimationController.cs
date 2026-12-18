@@ -79,7 +79,7 @@ namespace Assets.Scripts.Player
             _animator.SetBool(_animIDPushing, _controller.IsPushing);
             _animator.SetBool(_animIDCrawling, _controller.IsCrawling);
 
-            if (_controller.IsGazeActivated)
+            if (_controller.ConsumeGazeActivation())
             {
                 _animator.SetTrigger(_animIDStoneGaze);
             }

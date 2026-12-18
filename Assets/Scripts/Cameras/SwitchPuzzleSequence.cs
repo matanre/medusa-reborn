@@ -104,8 +104,10 @@ namespace Assets.Scripts.Cameras
         {
             yield return null;
 
+#pragma warning disable CS0252 // Possible unintended reference comparison; left hand side needs cast
             while (brain.ActiveVirtualCamera != targetCamera || brain.IsBlending)
                 yield return null;
+#pragma warning restore CS0252 // Possible unintended reference comparison; left hand side needs cast
         }
     }
 
