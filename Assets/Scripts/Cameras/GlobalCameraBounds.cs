@@ -66,11 +66,13 @@ public class GlobalCameraBounds : MonoBehaviour
 
         foreach (CinemachineCamera camera in constrainedCameras)
         {
+#pragma warning disable CS0252 // Possible unintended reference comparison; left hand side needs cast
             if (camera != null &&
                 brain.ActiveVirtualCamera == camera)
             {
                 return true;
             }
+#pragma warning restore CS0252 // Possible unintended reference comparison; left hand side needs cast
         }
 
         return false;
