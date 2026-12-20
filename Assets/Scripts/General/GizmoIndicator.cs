@@ -33,5 +33,13 @@ public class GizmoIndicator : MonoBehaviour
             Gizmos.color = wireColor;
             Gizmos.DrawWireSphere(sphere.center, sphere.radius);
         }
+        else if (col is CapsuleCollider capsule)
+        {
+            var size = new Vector2(capsule.radius, capsule.height);
+            Gizmos.color = gizmoColor;
+            Gizmos.DrawCube(capsule.center, size);
+            Gizmos.color = wireColor;
+            Gizmos.DrawWireCube(capsule.center, size);
+        }
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 
@@ -83,6 +84,22 @@ namespace Assets.Scripts.Player
             {
                 _animator.SetTrigger(_animIDStoneGaze);
             }
+        }
+
+        public void PauseAnimation(float duration)
+        {
+            StartCoroutine(PauseAnimationRoutine(duration));
+        }
+
+        private IEnumerator PauseAnimationRoutine(float duration)
+        {
+            float previousSpeed = _animator.speed;
+
+            _animator.speed = 0f;
+
+            yield return new WaitForSeconds(duration);
+
+            _animator.speed = previousSpeed;
         }
 
         private void OnFootstep(AnimationEvent animationEvent)

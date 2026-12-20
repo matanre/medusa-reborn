@@ -7,9 +7,9 @@ namespace Assets.Scripts.Player
     {
         [Header("Gaze Settings")]
         [SerializeField] private float gazeRange = 8f;
-        [SerializeField] private float duration = 1f;
+        [SerializeField] private float animationDuration = 1f;
         [SerializeField] private float cooldown = 2f;
-        [SerializeField] private float petrifyDuration = 5f;
+        [SerializeField, Range(1f, 20f)] private float petrifyDuration = 10f;
         [SerializeField] private LayerMask enemyLayer;
 
         [Header("Gaze Origin")]
@@ -17,11 +17,11 @@ namespace Assets.Scripts.Player
 
         [Header("Events")]
         [SerializeField] private UnityEvent onGazeStarted = new();
-        [SerializeField] private UnityEvent<Transform> onPetrifyEffect = new();
+        [SerializeField] private UnityEvent<Petrifyable> onPetrifyEffect = new();
         [SerializeField] private UnityEvent onGazeCompleted = new();
 
 
-        public Transform PetrifiedEnemy { get; private set; }
+        public Petrifyable PetrifiedObject { get; private set; }
 
         public bool OnCooldown => Time.time - _lastGazeTime < cooldown;
 
@@ -30,6 +30,23 @@ namespace Assets.Scripts.Player
         private float _lastGazeTime = float.NegativeInfinity;
         private bool _isGazeActive = false;
         private float _gazeTimer;
+
+        private PlayerAnimationController _animationCtrl;
+
+        void Awake()
+        {
+            _animationCtrl = GetComponent<PlayerAnimationController>();
+        }
+
+        private void Update()
+        {
+            _gazeTimer += Time.deltaTime;
+
+            if (_isGazeActive && _gazeTimer >= animationDuration)
+            {
+                NotifyGazeCompleted();
+            }
+        }
 
         // Called by PlayerController when the player requests a gaze
         public bool TryActivate()
@@ -53,6 +70,9 @@ namespace Assets.Scripts.Player
 
             Vector3 direction = transform.forward;
 
+            // stay on the gaze frame
+            _animationCtrl.PauseAnimation(animationDuration);
+
             if (Physics.Raycast(
                 origin,
                 direction,
@@ -62,22 +82,21 @@ namespace Assets.Scripts.Player
             {
                 Debug.Log($"Gaze hit: {hit.collider.name}");
 
-                // Temporary testing
-                PetrifiedEnemy = hit.collider.transform;
-
-                // Later:
-                // hit.collider.GetComponentInParent<EnemyBehavior>()
-                //     ?.Petrify(petrifyDuration);
-            }
-            else
-            {
-                PetrifiedEnemy = null;
+                if (hit.collider.CompareTag("WeakSpot"))
+                {
+                    PetrifiedObject = hit.collider.GetComponentInParent<Petrifyable>();
+                    if (PetrifiedObject != null)
+                    {
+                        PetrifiedObject.Petrify(petrifyDuration, hit.transform);
+                    }
+                }
             }
 
-            NotifyGazeEffect(PetrifiedEnemy);
+
+            NotifyGazeEffect(PetrifiedObject);
         }
 
-        private void NotifyGazeEffect(Transform enemyTransform)
+        private void NotifyGazeEffect(Petrifyable enemyTransform)
         {
             _isGazeActive = true;
             _gazeTimer = 0;
@@ -90,15 +109,7 @@ namespace Assets.Scripts.Player
             onGazeCompleted.Invoke();
         }
 
-        private void Update()
-        {
-            _gazeTimer += Time.deltaTime;
-
-            if ( _isGazeActive && _gazeTimer >= duration )
-            {
-                NotifyGazeCompleted();
-            }
-        }
+        
 
         private void OnDrawGizmosSelected()
         {

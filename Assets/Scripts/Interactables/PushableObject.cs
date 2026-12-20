@@ -122,8 +122,7 @@ namespace Assets.Scripts.Interactables
         void Awake()
         {
             _body = GetComponent<Rigidbody>();
-            _box = GetComponentsInChildren<BoxCollider>()
-                .FirstOrDefault(box => box.CompareTag("Pushable"));
+            _box = GetComponentsInChildren<BoxCollider>(true).FirstOrDefault(box => box.CompareTag("Pushable"));
             _originalConstraints = _body.constraints;
             _body.isKinematic = true;
             _body.useGravity = false;
