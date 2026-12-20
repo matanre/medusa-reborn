@@ -8,8 +8,8 @@ using UnityEngine.Events;
 public class Petrifyable : MonoBehaviour
 {
     [Header("Physics")]
-    [SerializeField] private GameObject bodyColliders;
-    [SerializeField] private GameObject pushableCollider;
+    [SerializeField] private GameObject[] bodyColliders;
+    [SerializeField] private GameObject[] pushableColliders;
     
 
     [Header("Shader")]
@@ -53,15 +53,31 @@ public class Petrifyable : MonoBehaviour
         StartCoroutine(PetrifyRoutine(duration));
     }
 
-    public void OnEnemyPetrified()
+    public void AnimEnemyHit()
+    {
+        // NOP ?
+    }
+
+
+    public void AnimShieldRaised()
     {
         _petrifyAnimationCompleted = true;
     }
 
+
+
     private void SetPushable(bool value)
     {
-        bodyColliders.SetActive(!value);
-        pushableCollider.SetActive(value);
+        foreach (var collider in bodyColliders)
+        {
+            collider.gameObject.SetActive(!value);
+        }
+        
+        foreach (var collider in pushableColliders)
+        {
+            collider.gameObject.SetActive(value);
+        }
+
         _pushableObject.enabled = value;
     }
 
