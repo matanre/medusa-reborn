@@ -61,11 +61,7 @@ namespace Assets.Scripts.Player
             return true;
         }
 
-        public void AnimEnemyHit()
-        {
-            // NOP ?
-        }
-
+        
         // Called by the Gaze animation event
         public void DoGaze()
         {
