@@ -74,6 +74,7 @@ Material:
     - _NormalStrength: 1.5
     - _QueueControl: 0
     - _QueueOffset: 0
+    - _RoughnessStrength: 1
     m_Colors:
     - _Tiling: {r: 1, g: 1, b: 0, a: 0}
   m_BuildTextureStacks: []
