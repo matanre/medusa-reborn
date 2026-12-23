@@ -108,8 +108,6 @@ namespace Assets.Scripts.Player
 
         private void NotifyGazeCompleted()
         {
-            Debug.Log("NotifyGazeCompleted");
-
             _isGazeEffectActive = false;
             IsActivated = false;
             onGazeCompleted.Invoke();

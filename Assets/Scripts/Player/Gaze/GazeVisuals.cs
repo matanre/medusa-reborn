@@ -27,8 +27,6 @@ namespace Assets.Scripts.Player
         // Called by the Gaze animation event
         public void DoGaze()
         {
-            Debug.Log("DO GAZE");
-
             if (_glowCoroutine != null)
                 StopCoroutine(_glowCoroutine);
 
@@ -38,7 +36,6 @@ namespace Assets.Scripts.Player
         // called by Unity event
         public void DoAfterGaze()
         {
-            Debug.Log("AFTER GAZE");
             _gazeAnimating = false;
         }
 
@@ -47,9 +44,7 @@ namespace Assets.Scripts.Player
             _gazeAnimating = true;
             SetGlow(true);
             
-            Debug.Log("GLOW START");
             yield return new WaitUntil(() => !_gazeAnimating);
-            Debug.Log("GLOW END");
             
             SetGlow(false);
 
@@ -59,11 +54,6 @@ namespace Assets.Scripts.Player
         private void SetGlow(bool enabled)
         {
             gazeEffectRoot.SetActive(enabled);
-
-            //foreach (Renderer renderer in _gazeEffectRenderers)
-            //{
-            //    renderer.enabled = enabled;
-            //}
         }
     }
 
