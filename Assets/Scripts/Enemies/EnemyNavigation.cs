@@ -16,7 +16,8 @@ namespace Assets.Scripts.Enemies
         private bool _isWaiting;
         private bool _isStopped;
 
-        public float Speed => _agent.velocity.magnitude;
+        public float Speed => _agent.enabled && _agent.isOnNavMesh ? _agent.velocity.magnitude : 0f;
+        public bool IsNavigationEnabled => _agent.enabled;
         public float MaxSpeed => _agent.speed;
         public bool IsMoving => Speed > 0.01f;
 
@@ -39,6 +40,36 @@ namespace Assets.Scripts.Enemies
                 return;
 
             TickPatrol();
+        }
+
+        public void DisableNavigation()
+        {
+            Stop();
+
+            if (_agent.enabled && _agent.isOnNavMesh)
+            {
+                _agent.ResetPath();
+                _agent.velocity = Vector3.zero;
+            }
+
+            _agent.enabled = false;
+        }
+
+        public void EnableNavigation()
+        {
+            _agent.enabled = true;
+
+            if (!_agent.isOnNavMesh)
+            {
+                _agent.enabled = false;
+                Debug.LogWarning("Enemy is outside the NavMesh.");
+                return;
+            }
+
+            _isWaiting = false;
+            _waitTimer = 0f;
+
+            Resume();
         }
 
         private void TickPatrol()

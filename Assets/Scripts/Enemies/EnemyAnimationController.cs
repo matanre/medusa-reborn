@@ -35,6 +35,12 @@ namespace Assets.Scripts.Enemies
 
         private void LateUpdate()
         {
+            if (!_navigation.IsNavigationEnabled)
+            {
+                _animator.SetFloat(_animIDSpeed, 0f);
+                return;
+            }
+
             float speed = _navigation.Speed;
             float currentSpeed = _animator.GetFloat(_animIDSpeed);
 

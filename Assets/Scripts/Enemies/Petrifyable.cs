@@ -13,7 +13,6 @@ namespace Assets.Scripts.Enemies
         [SerializeField] private GameObject[] bodyColliders;
         [SerializeField] private GameObject[] pushableColliders;
 
-
         [Header("Shader")]
         [SerializeField] private Renderer enemyRenderer;
         [SerializeField, Min(0.01f)]
@@ -21,6 +20,7 @@ namespace Assets.Scripts.Enemies
 
 
         [Header("Events")]
+        [SerializeField] private UnityEvent onPetrifyStarted = new();
         [SerializeField] private UnityEvent onPetrified = new();
         [SerializeField] private UnityEvent onPetrifyEnd = new();
 
@@ -48,6 +48,11 @@ namespace Assets.Scripts.Enemies
             SetPushable(false);
         }
 
+        private void Start()
+        {
+            IsPetrified = false;
+        }
+
         public void Petrify(float duration, Transform hit)
         {
             if (IsPetrified || duration <= 0f) return;
@@ -57,7 +62,7 @@ namespace Assets.Scripts.Enemies
 
         public void AnimEnemyHit()
         {
-            // NOP ?
+            
         }
 
 
@@ -65,7 +70,6 @@ namespace Assets.Scripts.Enemies
         {
             _petrifyAnimationCompleted = true;
         }
-
 
 
         private void SetPushable(bool value)
@@ -87,6 +91,8 @@ namespace Assets.Scripts.Enemies
         {
             IsPetrified = true;
             _petrifyAnimationCompleted = false;
+
+            onPetrifyStarted.Invoke();
 
             _animator.SetBool(_animIDPetrify, true);
 

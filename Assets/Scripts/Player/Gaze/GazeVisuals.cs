@@ -5,43 +5,65 @@ namespace Assets.Scripts.Player
 {
     public class GazeVisuals : MonoBehaviour
     {
-        [Header("Eye Glow")]
-        [SerializeField] private Renderer[] eyeGlowRenderers;
-        [SerializeField] private float glowDuration = 0.5f;
+        [SerializeField] private GameObject gazeEffectRoot;
 
-        private Coroutine glowCoroutine;
+        private Renderer[] _gazeEffectRenderers;
+        private bool _gazeAnimating;
+        private Coroutine _glowCoroutine;
 
         private void Awake()
         {
+            if (gazeEffectRoot == null)
+            {
+                Debug.LogWarning("MISSING EFFECT ROOT OBJECT");
+                return;
+            }
+
+            _gazeEffectRenderers = gazeEffectRoot.GetComponentsInChildren<Renderer>();
+
             SetGlow(false);
         }
 
         // Called by the Gaze animation event
         public void DoGaze()
         {
-            if (glowCoroutine != null)
-                StopCoroutine(glowCoroutine);
+            Debug.Log("DO GAZE");
 
-            glowCoroutine = StartCoroutine(GlowRoutine());
+            if (_glowCoroutine != null)
+                StopCoroutine(_glowCoroutine);
+
+            _glowCoroutine = StartCoroutine(GlowRoutine());
+        }
+
+        // called by Unity event
+        public void DoAfterGaze()
+        {
+            Debug.Log("AFTER GAZE");
+            _gazeAnimating = false;
         }
 
         private IEnumerator GlowRoutine()
         {
+            _gazeAnimating = true;
             SetGlow(true);
-
-            yield return new WaitForSeconds(glowDuration);
-
+            
+            Debug.Log("GLOW START");
+            yield return new WaitUntil(() => !_gazeAnimating);
+            Debug.Log("GLOW END");
+            
             SetGlow(false);
 
-            glowCoroutine = null;
+            _glowCoroutine = null;
         }
 
         private void SetGlow(bool enabled)
         {
-            foreach (Renderer renderer in eyeGlowRenderers)
-            {
-                renderer.enabled = enabled;
-            }
+            gazeEffectRoot.SetActive(enabled);
+
+            //foreach (Renderer renderer in _gazeEffectRenderers)
+            //{
+            //    renderer.enabled = enabled;
+            //}
         }
     }
 
