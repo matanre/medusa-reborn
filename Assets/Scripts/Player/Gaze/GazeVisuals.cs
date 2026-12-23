@@ -5,43 +5,55 @@ namespace Assets.Scripts.Player
 {
     public class GazeVisuals : MonoBehaviour
     {
-        [Header("Eye Glow")]
-        [SerializeField] private Renderer[] eyeGlowRenderers;
-        [SerializeField] private float glowDuration = 0.5f;
+        [SerializeField] private GameObject gazeEffectRoot;
 
-        private Coroutine glowCoroutine;
+        private Renderer[] _gazeEffectRenderers;
+        private bool _gazeAnimating;
+        private Coroutine _glowCoroutine;
 
         private void Awake()
         {
+            if (gazeEffectRoot == null)
+            {
+                Debug.LogWarning("MISSING EFFECT ROOT OBJECT");
+                return;
+            }
+
+            _gazeEffectRenderers = gazeEffectRoot.GetComponentsInChildren<Renderer>();
+
             SetGlow(false);
         }
 
         // Called by the Gaze animation event
         public void DoGaze()
         {
-            if (glowCoroutine != null)
-                StopCoroutine(glowCoroutine);
+            if (_glowCoroutine != null)
+                StopCoroutine(_glowCoroutine);
 
-            glowCoroutine = StartCoroutine(GlowRoutine());
+            _glowCoroutine = StartCoroutine(GlowRoutine());
+        }
+
+        // called by Unity event
+        public void DoAfterGaze()
+        {
+            _gazeAnimating = false;
         }
 
         private IEnumerator GlowRoutine()
         {
+            _gazeAnimating = true;
             SetGlow(true);
-
-            yield return new WaitForSeconds(glowDuration);
-
+            
+            yield return new WaitUntil(() => !_gazeAnimating);
+            
             SetGlow(false);
 
-            glowCoroutine = null;
+            _glowCoroutine = null;
         }
 
         private void SetGlow(bool enabled)
         {
-            foreach (Renderer renderer in eyeGlowRenderers)
-            {
-                renderer.enabled = enabled;
-            }
+            gazeEffectRoot.SetActive(enabled);
         }
     }
 

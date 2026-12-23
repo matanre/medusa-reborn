@@ -8,7 +8,7 @@ namespace Assets.Scripts.Player
     {
         [Header("Gaze Settings")]
         [SerializeField] private float gazeRange = 8f;
-        [SerializeField] private float animationDuration = 1f;
+        [SerializeField] private float gazeDuration = 1f;
         [SerializeField] private float cooldown = 2f;
         [SerializeField, Range(1f, 20f)] private float petrifyDuration = 10f;
         [SerializeField] private LayerMask enemyLayer;
@@ -24,26 +24,21 @@ namespace Assets.Scripts.Player
 
         public Petrifyable PetrifiedObject { get; private set; }
 
+        public bool IsActivated { get; private set; }
         public bool OnCooldown => Time.time - _lastGazeTime < cooldown;
-
-        public bool CanDoGaze => !OnCooldown;
-
+        public bool CanDoGaze => !IsActivated && !OnCooldown;
         private float _lastGazeTime = float.NegativeInfinity;
-        private bool _isGazeActive = false;
+        private bool _isGazeEffectActive = false;
         private float _gazeTimer;
-
-        private PlayerAnimationController _animationCtrl;
-
-        void Awake()
-        {
-            _animationCtrl = GetComponent<PlayerAnimationController>();
-        }
 
         private void Update()
         {
+            if (!_isGazeEffectActive)
+                return;
+
             _gazeTimer += Time.deltaTime;
 
-            if (_isGazeActive && _gazeTimer >= animationDuration)
+            if (_gazeTimer >= gazeDuration)
             {
                 NotifyGazeCompleted();
             }
@@ -57,23 +52,28 @@ namespace Assets.Scripts.Player
 
             _lastGazeTime = Time.time;
 
+            IsActivated = true;
             onGazeStarted.Invoke();
 
             return true;
         }
 
-        
+
         // Called by the Gaze animation event
         public void DoGaze()
         {
+            if (!IsActivated || _isGazeEffectActive)
+                return;
+
+            Debug.Log("DoGaze called");
+
+            PetrifiedObject = null;
+
             Vector3 origin = gazeOrigin != null
                 ? gazeOrigin.position
                 : transform.position;
 
             Vector3 direction = transform.forward;
-
-            // stay on the gaze frame
-            _animationCtrl.PauseAnimation(animationDuration);
 
             if (Physics.Raycast(
                 origin,
@@ -87,6 +87,7 @@ namespace Assets.Scripts.Player
                 if (hit.collider.CompareTag("WeakSpot"))
                 {
                     PetrifiedObject = hit.collider.GetComponentInParent<Petrifyable>();
+
                     if (PetrifiedObject != null)
                     {
                         PetrifiedObject.Petrify(petrifyDuration, hit.transform);
@@ -94,24 +95,23 @@ namespace Assets.Scripts.Player
                 }
             }
 
-
             NotifyGazeEffect(PetrifiedObject);
         }
 
-        private void NotifyGazeEffect(Petrifyable enemyTransform)
+
+        private void NotifyGazeEffect(Petrifyable enemy)
         {
-            _isGazeActive = true;
+            _isGazeEffectActive = true;
             _gazeTimer = 0;
-            onPetrifyEffect.Invoke(enemyTransform);
+            onPetrifyEffect.Invoke(enemy);
         }
 
         private void NotifyGazeCompleted()
         {
-            _isGazeActive = false;
+            _isGazeEffectActive = false;
+            IsActivated = false;
             onGazeCompleted.Invoke();
         }
-
-        
 
         private void OnDrawGizmosSelected()
         {

@@ -25,7 +25,6 @@ namespace Assets.Scripts.Player
         private int _animIDPushing;
         private int _animIDCrawling;
         private int _animIDStoneGaze;
-        private int _animIDLeverPull;
 
         private void Awake()
         {
@@ -44,10 +43,7 @@ namespace Assets.Scripts.Player
             _animIDMotionSpeed = Animator.StringToHash("MotionSpeed");
             _animIDPushing = Animator.StringToHash("Pushing");
             _animIDCrawling = Animator.StringToHash("Crawling");
-
-            // Reserved for future gameplay interactions.
-            _animIDStoneGaze = Animator.StringToHash("StoneGaze");
-            _animIDLeverPull = Animator.StringToHash("PullLever");
+            _animIDStoneGaze = Animator.StringToHash("Gazing");
         }
 
         [Header("Push Animation")]
@@ -79,11 +75,7 @@ namespace Assets.Scripts.Player
             _animator.SetBool(_animIDFreeFall, _controller.IsFreeFalling);
             _animator.SetBool(_animIDPushing, _controller.IsPushing);
             _animator.SetBool(_animIDCrawling, _controller.IsCrawling);
-
-            if (_controller.ConsumeGazeActivation())
-            {
-                _animator.SetTrigger(_animIDStoneGaze);
-            }
+            _animator.SetBool(_animIDStoneGaze, _controller.IsGazing);
         }
 
         public void PauseAnimation(float duration)

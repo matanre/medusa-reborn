@@ -93,6 +93,7 @@ namespace Assets.Scripts.Player
         public bool IsJumping { get; private set; }
         public bool IsFreeFalling { get; private set; }
 
+
         public bool IsPushing => _pushBehavior != null &&
             _pushBehavior.isActiveAndEnabled && _pushBehavior.IsPushing;
 
@@ -103,6 +104,7 @@ namespace Assets.Scripts.Player
 
         public bool CanCrawl => Grounded && !IsPushing && !_input.sprint;
 
+        public bool IsGazing => _gazeBehavior != null && _gazeBehavior.IsActivated;
         public bool CanGaze =>
             Grounded &&
             _gazeBehavior != null &&
@@ -110,8 +112,6 @@ namespace Assets.Scripts.Player
             !_input.sprint &&
             !IsCrawling &&
             !IsPushing;
-
-        private bool _gazeTriggerPending;
 
 #if ENABLE_INPUT_SYSTEM
         private PlayerInput _playerInput;
@@ -197,29 +197,13 @@ namespace Assets.Scripts.Player
                 );
             }
 
-            if (gazeRequested && CanGaze &&
-                _gazeBehavior.TryActivate())
+            if (gazeRequested && CanGaze)
             {
-                _gazeTriggerPending = true;
+                _gazeBehavior.TryActivate();
             }
 
             JumpAndGravity();
             Move();
-        }
-
-        // Called by the Animator control script
-        public bool ConsumeGazeActivation()
-        {
-            bool activated = _gazeTriggerPending;
-            _gazeTriggerPending = false;
-
-            return activated;
-        }
-
-        void LateUpdate()
-        {
-            // TODO: enable lookAt if needed, disabled for simplicity
-            // CameraRotation();
         }
 
         private void GroundedCheck()
