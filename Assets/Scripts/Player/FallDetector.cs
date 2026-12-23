@@ -8,7 +8,7 @@ namespace Assets.Scripts.Player
     {
         [SerializeField] private float deathY = -10f;
 
-        public event Action OnPlayerFell;
+        public event Action OnFallDetected;
 
         private bool _hasFallen;
 
@@ -19,7 +19,7 @@ namespace Assets.Scripts.Player
             if (belowThreshold && !_hasFallen)
             {
                 _hasFallen = true;
-                OnPlayerFell?.Invoke();
+                OnFallDetected?.Invoke();
             }
             else if (!belowThreshold)
             {

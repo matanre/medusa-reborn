@@ -62,8 +62,11 @@ namespace Assets.Scripts.Interactables
         [SerializeField, Min(0.01f)] private float groundCheckDistance = 0.08f;
         [SerializeField, Min(0.01f)] private float settleSpeed = 0.05f;
         [SerializeField, Min(0.02f)] private float settleDuration = 0.15f;
+        [SerializeField, Range(0f, 0.67f)] private float supportInset = 0.15f;
         [SerializeField, Min(0f)]
         private float fallForwardSpeed = 1.5f;
+        [SerializeField, Min(0f)]
+        private float fallAngularSpeed = 0.8f;
 
         [Header("Events")]
         [SerializeField] private UnityEvent<Vector3> onPushStarted = new();
@@ -138,7 +141,7 @@ namespace Assets.Scripts.Interactables
 
         void FixedUpdate()
         {
-            if (State == PushableState.Idle && !HasGroundSupport())
+            if ((State == PushableState.Idle || State == PushableState.Pushing) && !HasGroundSupport())
                 BeginFalling();
             else if (State == PushableState.Falling)
                 CheckIfSettled();
@@ -202,6 +205,20 @@ namespace Assets.Scripts.Interactables
             return IsPathClear(direction, distance, player, obstacleLayers);
         }
 
+        public void ResetAndSettle()
+        {
+            _owner = null;
+            _settledTime = 0f;
+            _lastPushDirection = Vector3.zero;
+            _nextPushTime = 0f;
+
+            _body.constraints = _originalConstraints;
+            _body.isKinematic = true;
+            _body.useGravity = false;
+
+            State = PushableState.Idle;
+        }
+
         #endregion
 
         #region Internal Methods
@@ -257,14 +274,11 @@ namespace Assets.Scripts.Interactables
         {
             Bounds bounds = _box.bounds;
 
-            const float inset = 0.005f;
+            float inset = supportInset;
             const float probeHeight = 0.02f;
 
-            Vector3 half = new Vector3(
-                Mathf.Max(0.001f, bounds.extents.x - inset),
-                probeHeight * 0.5f,
-                Mathf.Max(0.001f, bounds.extents.z - inset)
-            );
+            Vector3 half = new Vector3(Mathf.Max(0.001f, bounds.extents.x - bounds.size.x * supportInset),
+                probeHeight * 0.5f, Mathf.Max(0.001f, bounds.extents.z - bounds.size.z * supportInset));
 
             Vector3 origin = new Vector3(
                 bounds.center.x,
@@ -289,6 +303,7 @@ namespace Assets.Scripts.Interactables
                 if (hit.normal.y >= 0.5f)
                     return true;
             }
+
 
             return false;
         }
@@ -337,18 +352,25 @@ namespace Assets.Scripts.Interactables
         private void BeginFalling()
         {
             if (State != PushableState.Idle) return;
+
             State = PushableState.Falling;
             _settledTime = 0f;
 
-            // Keep the block upright while falling.
-            _body.constraints = RigidbodyConstraints.FreezeRotation;
+            _body.constraints = RigidbodyConstraints.None;
             _body.isKinematic = false;
             _body.useGravity = true;
 
-            // Apply forward momentum.
-            _body.linearVelocity = _lastPushDirection * fallForwardSpeed;
+            // Forward momentum.
+            _body.linearVelocity =
+                _lastPushDirection * fallForwardSpeed;
 
-            _body.angularVelocity = Vector3.zero;
+            // Tip towards the direction of the push.
+            Vector3 rotationAxis =
+                Vector3.Cross(Vector3.up, _lastPushDirection);
+
+            _body.angularVelocity =
+                rotationAxis * fallAngularSpeed;
+
             onFallStarted.Invoke();
         }
 

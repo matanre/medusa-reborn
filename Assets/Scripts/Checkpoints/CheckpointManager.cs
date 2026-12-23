@@ -64,12 +64,12 @@ namespace Assets.Scripts.Checkpoints
 
         private void OnEnable()
         {
-            _fallDetector.OnPlayerFell += Respawn;
+            _fallDetector.OnFallDetected += Respawn;
         }
 
         private void OnDisable()
         {
-            _fallDetector.OnPlayerFell -= Respawn;
+            _fallDetector.OnFallDetected -= Respawn;
         }
     }
 }
