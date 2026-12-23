@@ -9,7 +9,6 @@ namespace Assets.Scripts.Cameras
     public class SwitchPuzzleSequence : MonoBehaviour
     {
         [Header("References")]
-        [SerializeField] private Transform pressedPart;
         [SerializeField] private DoorController door;
         [SerializeField] private PlayerInput playerInput;
 
@@ -19,9 +18,10 @@ namespace Assets.Scripts.Cameras
         [SerializeField] private CinemachineCamera doorCamera;
         [SerializeField] private CinemachineBrain brain;
 
-        [Header("Switch Animation")]
-        [SerializeField] private float pressDistance = 0.15f;
-        [SerializeField] private float pressDuration = 0.3f;
+        //[Header("Switch Animation")]
+        //[SerializeField] private Transform pressedPart;
+        //[SerializeField] private float pressDistance = 0.15f;
+        //[SerializeField] private float pressDuration = 0.3f;
 
         [Header("Sequence Timing")]
         [SerializeField] private float switchHoldDuration = 1.5f;
@@ -30,15 +30,18 @@ namespace Assets.Scripts.Cameras
         private Vector3 originalPartPosition;
         private bool hasPlayed;
 
-        private void Awake()
-        {
-            originalPartPosition = pressedPart.localPosition;
-        }
+        //private void Awake()
+        //{
+        //    originalPartPosition = pressedPart.localPosition;
+        //}
 
         public void Play()
         {
             if (hasPlayed)
+            {
+                door.Open();
                 return;
+            }
 
             hasPlayed = true;
             StartCoroutine(PlaySequence());
@@ -46,6 +49,7 @@ namespace Assets.Scripts.Cameras
 
         private IEnumerator PlaySequence()
         {
+            Debug.Log("INPUT DISABLED");
             playerInput.DeactivateInput();
 
             // 1. Focus the camera on the switch.
@@ -54,7 +58,7 @@ namespace Assets.Scripts.Cameras
             doorCamera.Priority.Value = 0;
 
             // 2. Press the switch.
-            yield return MoveSwitchPart(originalPartPosition - Vector3.up * pressDistance);
+            //yield return MoveSwitchPart(originalPartPosition - Vector3.up * pressDistance);
 
             yield return WaitForCamera(switchCamera);
 
@@ -66,9 +70,10 @@ namespace Assets.Scripts.Cameras
 
             door.Open();
 
-            yield return WaitForCamera(doorCamera);
-
+            //yield return WaitForCamera(doorCamera);
+            Debug.Log("DOOR OPEN");
             yield return new WaitForSeconds(doorOpenDuration);
+            Debug.Log("DOOR OPEN OVER");
 
             // 4. Return to gameplay.
             doorCamera.Priority.Value = 0;
@@ -76,29 +81,30 @@ namespace Assets.Scripts.Cameras
 
             yield return WaitForCamera(gameplayCamera);
 
+            Debug.Log("INPUT ENABLED");
             playerInput.ActivateInput();
         }
 
-        private IEnumerator MoveSwitchPart(Vector3 targetPosition)
-        {
-            Vector3 startPosition = pressedPart.localPosition;
-            float elapsed = 0f;
+        //private IEnumerator MoveSwitchPart(Vector3 targetPosition)
+        //{
+        //    Vector3 startPosition = pressedPart.localPosition;
+        //    float elapsed = 0f;
 
-            while (elapsed < pressDuration)
-            {
-                elapsed += Time.deltaTime;
+        //    while (elapsed < pressDuration)
+        //    {
+        //        elapsed += Time.deltaTime;
 
-                float t = Mathf.Clamp01(elapsed / pressDuration);
-                t = Mathf.SmoothStep(0f, 1f, t);
+        //        float t = Mathf.Clamp01(elapsed / pressDuration);
+        //        t = Mathf.SmoothStep(0f, 1f, t);
 
-                pressedPart.localPosition =
-                    Vector3.Lerp(startPosition, targetPosition, t);
+        //        pressedPart.localPosition =
+        //            Vector3.Lerp(startPosition, targetPosition, t);
 
-                yield return null;
-            }
+        //        yield return null;
+        //    }
 
-            pressedPart.localPosition = targetPosition;
-        }
+        //    pressedPart.localPosition = targetPosition;
+        //}
 
         private IEnumerator WaitForCamera(CinemachineCamera targetCamera)
         {
