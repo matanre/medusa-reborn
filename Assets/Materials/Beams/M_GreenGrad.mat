@@ -53,7 +53,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _FADE_AXIS: 1
-    - _Fade_Power: 1.13
+    - _Fade_Power: 2
     - _Intensity: 3
     - _Length: 8
     - _Opacity: 0.7
