@@ -6,7 +6,8 @@ namespace Assets.Scripts.Interactables
     {
         [Header("Door Settings")]
         [SerializeField, Min(0f)] private float openHeight = 4f;
-        [SerializeField, Min(0.01f)] private float moveSpeed = 2f;
+        [SerializeField, Min(0.01f)] private float openSpeed = 2f;
+        [SerializeField, Min(0.01f)] private float closeSpeed = 15f;
 
         private Vector3 _closedPosition;
         private Vector3 _openPosition;
@@ -29,10 +30,12 @@ namespace Assets.Scripts.Interactables
             if (!IsMoving)
                 return;
 
+            float speed = IsOpen ? openSpeed : closeSpeed;
+
             transform.position = Vector3.MoveTowards(
                 transform.position,
                 _targetPosition,
-                moveSpeed * Time.deltaTime
+                speed * Time.deltaTime
             );
         }
 

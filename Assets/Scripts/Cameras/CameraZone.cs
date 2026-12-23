@@ -4,6 +4,11 @@ namespace Assets.Scripts.Cameras
     using UnityEngine;
     using Unity.Cinemachine;
 
+    public enum CamZoneType
+    {
+        Both = 0, OnlyEnter, OnlyExit
+    }
+
     [RequireComponent(typeof(BoxCollider))]
     [RequireComponent(typeof(GizmoIndicator))]
     public class CameraZone : MonoBehaviour
@@ -14,6 +19,8 @@ namespace Assets.Scripts.Cameras
         [SerializeField] private int activePriority = 10;
         [SerializeField] private int inactivePriority = 0;
 
+        [SerializeField] private CamZoneType zoneType = CamZoneType.Both;
+
         private void Reset()
         {
             GetComponent<BoxCollider>().isTrigger = true;
@@ -21,6 +28,9 @@ namespace Assets.Scripts.Cameras
 
         private void OnTriggerEnter(Collider other)
         {
+            if (zoneType == CamZoneType.OnlyExit)
+                return;
+
             if (!other.CompareTag("Player"))
                 return;
 
@@ -29,6 +39,9 @@ namespace Assets.Scripts.Cameras
 
         private void OnTriggerExit(Collider other)
         {
+            if (zoneType == CamZoneType.OnlyEnter)
+                return;
+
             if (!other.CompareTag("Player"))
                 return;
 

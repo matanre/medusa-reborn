@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using VFolders.Libs;
 
 namespace Assets.Scripts.Interactables
 {
@@ -24,6 +25,7 @@ namespace Assets.Scripts.Interactables
 
         private bool isPressed;
         private Vector3 originalPartPosition;
+        private BoxCollider triggerZone;
         private float pressAmount;
 
         public bool IsPressed => isPressed;
@@ -31,6 +33,7 @@ namespace Assets.Scripts.Interactables
         private void Awake()
         {
             originalPartPosition = pressedPart.localPosition;
+            triggerZone = GetComponent<BoxCollider>();
         }
 
         private void Update()
@@ -48,35 +51,27 @@ namespace Assets.Scripts.Interactables
                 originalPartPosition - Vector3.up * pressDistance * t;
         }
 
+
+
         private void OnTriggerEnter(Collider other)
         {
-            if ((activationLayers.value & (1 << other.gameObject.layer)) == 0)
-                return;
-
-            // Check that the object's bottom is above the switch.
-            float objectBottom = other.bounds.min.y;
-            float switchTop = surfaceReference.position.y;
-
-            if (objectBottom < switchTop - heightTolerance)
-                return;
-
-            occupants.Add(other);
-            UpdateSwitchState();
+            EvaluateOccupant(other);
         }
 
         private void OnTriggerStay(Collider other)
         {
-            OnTriggerEnter(other);
+            EvaluateOccupant(other);
         }
 
-        //private void OnTriggerEnter(Collider other)
-        //{
-        //    if ((activationLayers.value & (1 << other.gameObject.layer)) == 0)
-        //        return;
+        private void EvaluateOccupant(Collider other)
+        {
+            if (CanActivate(other))
+                occupants.Add(other);
+            else
+                occupants.Remove(other);
 
-        //    occupants.Add(other);
-        //    UpdateSwitchState();
-        //}
+            UpdateSwitchState();
+        }
 
         private void OnTriggerExit(Collider other)
         {
@@ -99,6 +94,44 @@ namespace Assets.Scripts.Interactables
                 onPressed.Invoke();
             else
                 onReleased.Invoke();
+        }
+
+        private bool CanActivate(Collider other)
+        {
+            if ((activationLayers.value & (1 << other.gameObject.layer)) == 0)
+                return false;
+
+            // this is ofc bad coding - Polymorphism could solve this, but it's too much hassle
+
+            if (other.gameObject.layer == LayerMask.NameToLayer("Player"))
+            {
+                // Once accepted, Medusa can remain on the depressed switch.
+                if (occupants.Contains(other))
+                    return true;
+
+                return other.bounds.min.y >=
+                    surfaceReference.position.y - heightTolerance;
+            }
+
+            if (other.gameObject.layer == LayerMask.NameToLayer("Pushables"))
+            {
+                Debug.Log("pushable detected");
+                Vector3 center = other.bounds.center;
+                center.y = other.bounds.min.y;
+
+                // check the BOTTOM center of thep ushable object against the Switch's trigger zone
+                var distance = triggerZone.ClosestPoint(center).DistanceTo(center);
+                
+                Debug.Log($"pushable bottom center: {center} || distance to switch: {distance}");
+
+                if (distance <= 0.1)
+                {
+                    Debug.Log("pushable switch success!");
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void OnDisable()
