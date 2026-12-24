@@ -176,19 +176,18 @@ namespace Assets.Scripts.Player
             bool crawlRequested = _input.ConsumeCrawlRequest();
             bool gazeRequested = _input.ConsumeGazeRequest();
 
-            // DEBUG
             if (gazeRequested)
             {
-                Debug.Log(
-                    $"Gaze requested | " +
-                    $"CanGaze: {CanGaze} | " +
-                    $"CanDoGaze: {_gazeBehavior.CanDoGaze} | " +
-                    $"IsGazing: {IsGazing} | " +
-                    $"IsGazeAnimating: {IsGazeAnimating} | " +
-                    $"Grounded: {Grounded} | " +
-                    $"Pushing: {IsPushing} | " +
-                    $"Sprinting: {_input.sprint} | " +
-                    $"Crawling: {_crawlBehavior.IsCrawling}");
+                //Debug.Log(
+                //    $"Gaze requested | " +
+                //    $"CanGaze: {CanGaze} | " +
+                //    $"CanDoGaze: {_gazeBehavior.CanDoGaze} | " +
+                //    $"IsGazing: {IsGazing} | " +
+                //    $"IsGazeAnimating: {IsGazeAnimating} | " +
+                //    $"Grounded: {Grounded} | " +
+                //    $"Pushing: {IsPushing} | " +
+                //    $"Sprinting: {_input.sprint} | " +
+                //    $"Crawling: {_crawlBehavior.IsCrawling}");
 
                 if (CanGaze)
                 {
