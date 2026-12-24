@@ -28,6 +28,13 @@ namespace Assets.Scripts.Enemies
         [SerializeField] private UnityEvent onPetrifyEnd = new();
         [SerializeField] private UnityEvent onRecoveryCompleted = new();
 
+        [Header("Shield Adjustment")]
+        [SerializeField] private Transform shield;
+        [SerializeField] private Transform shieldPetrifiedPose;
+
+        private Vector3 _shieldOriginalPosition;
+        private Quaternion _shieldOriginalRotation;
+
         private Animator _animator;
         private PushableObject _pushableObject;
         private Material _material;
@@ -45,6 +52,12 @@ namespace Assets.Scripts.Enemies
 
             _animIDPetrify = Animator.StringToHash("Petrify");
             SetPushable(false);
+
+            if (shield != null)
+            {
+                _shieldOriginalPosition = shield.localPosition;
+                _shieldOriginalRotation = shield.localRotation;
+            }
         }
 
         private void Start()
@@ -99,7 +112,7 @@ namespace Assets.Scripts.Enemies
             _animator.SetBool(_animIDPetrify, true);
 
             // Turn into stone.
-            yield return TransitionShader(0f, 1f, transitionDuration);
+            yield return TransitionRoutine(0f, 1f, transitionDuration);
 
             // Wait for the animation to reach its final pose.
             yield return new WaitUntil(() => _petrifyAnimationCompleted);
@@ -115,16 +128,14 @@ namespace Assets.Scripts.Enemies
             // Return to normal.
             _animator.SetBool(_animIDPetrify, false);
 
-            yield return TransitionShader(1f, 0f, transitionDuration);
+            yield return TransitionRoutine(1f, 0f, transitionDuration);
 
             IsPetrified = false;
             _petrifyAnimationCompleted = false;
             onPetrifyEnd.Invoke();
         }
 
-
-
-        private IEnumerator TransitionShader(float from, float to, float duration)
+        private IEnumerator TransitionRoutine(float from, float to, float duration)
         {
             float elapsed = 0f;
 
@@ -136,11 +147,13 @@ namespace Assets.Scripts.Enemies
                     from, to, elapsed / duration);
 
                 SetTransitionAmount(amount);
+                SetShieldPose(amount);
 
                 yield return null;
             }
 
             SetTransitionAmount(to);
+            SetShieldPose(to);
         }
 
         private void SetTransitionAmount(float amount)
@@ -156,6 +169,26 @@ namespace Assets.Scripts.Enemies
 
                 rend.SetPropertyBlock(_propertyBlock);
             }
+        }
+
+        private void SetShieldPose(float amount)
+        {
+            if (shield == null || shieldPetrifiedPose == null)
+                return;
+
+            amount = Mathf.Clamp01(amount);
+
+            shield.localPosition = Vector3.Lerp(
+                _shieldOriginalPosition,
+                shieldPetrifiedPose.localPosition,
+                amount
+            );
+
+            shield.localRotation = Quaternion.Slerp(
+                _shieldOriginalRotation,
+                shieldPetrifiedPose.localRotation,
+                amount
+            );
         }
 
         private void OnDisable()
