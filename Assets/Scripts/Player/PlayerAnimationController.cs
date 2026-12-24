@@ -26,6 +26,9 @@ namespace Assets.Scripts.Player
         private int _animIDCrawling;
         private int _animIDStoneGaze;
 
+        public bool IsGazeAnimating => _animator.GetCurrentAnimatorStateInfo(0).IsTag("Gaze") ||
+                                      (_animator.IsInTransition(0) && _animator.GetNextAnimatorStateInfo(0).IsTag("Gaze"));
+
         private void Awake()
         {
             _animator = GetComponent<Animator>();

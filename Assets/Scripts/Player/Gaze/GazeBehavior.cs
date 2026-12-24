@@ -27,6 +27,7 @@ namespace Assets.Scripts.Player
         public Petrifyable PetrifiedObject { get; private set; }
 
         public bool IsActivated { get; private set; }
+     
         public bool OnCooldown => Time.time - _lastGazeTime < cooldown;
         public bool CanDoGaze => !IsActivated && !OnCooldown;
         private float _lastGazeTime = float.NegativeInfinity;
@@ -64,13 +65,22 @@ namespace Assets.Scripts.Player
         // Called by the Gaze animation event
         public void DoGaze()
         {
+            Debug.Log(
+                $"DoGaze: IsActivated={IsActivated}, " +
+                $"EffectActive={_isGazeEffectActive}");
+
             if (!IsActivated || _isGazeEffectActive)
+            {
+                Debug.LogWarning("DoGaze rejected!");
                 return;
+            }
 
-            Debug.Log("DoGaze called");
+            PetrifiedObject = null;
 
-            TryPetrify(petrifyStrategy, out var petrified);
-            PetrifiedObject = petrified;
+            if (TryPetrify(petrifyStrategy, out var petrified))
+            {
+                PetrifiedObject = petrified;
+            }
 
             NotifyGazeEffect(PetrifiedObject);
         }
@@ -232,6 +242,9 @@ namespace Assets.Scripts.Player
 
         private void NotifyGazeEffect(Petrifyable enemy)
         {
+            string enemyName = enemy == null ? "null" : enemy.name;
+            Debug.Log($"Notify Gaze effect: {enemyName}");
+
             _isGazeEffectActive = true;
             _gazeTimer = 0;
             onPetrifyEffect.Invoke(enemy);
@@ -239,6 +252,8 @@ namespace Assets.Scripts.Player
 
         private void NotifyGazeCompleted()
         {
+            Debug.Log($"Notify Gaze Complete");
+
             _isGazeEffectActive = false;
             IsActivated = false;
             onGazeCompleted.Invoke();

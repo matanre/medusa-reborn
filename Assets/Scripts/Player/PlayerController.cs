@@ -87,6 +87,7 @@ namespace Assets.Scripts.Player
         private PlayerPushBehavior _pushBehavior;
         private PlayerCrawlBehavior _crawlBehavior;
         private GazeBehavior _gazeBehavior;
+        private PlayerAnimationController _animationCtrl;
 
         public float TargetSpeed { get; private set; }
         public float MotionSpeed { get; private set; }
@@ -104,9 +105,11 @@ namespace Assets.Scripts.Player
 
         public bool CanCrawl => Grounded && !IsPushing && !_input.sprint;
 
+        public bool IsGazeAnimating => IsGazing || _animationCtrl.IsGazeAnimating;
         public bool IsGazing => _gazeBehavior != null && _gazeBehavior.IsActivated;
         public bool CanGaze =>
             Grounded &&
+            !IsGazeAnimating &&
             _gazeBehavior != null &&
             _gazeBehavior.CanDoGaze &&
             !_input.sprint &&
@@ -153,6 +156,7 @@ namespace Assets.Scripts.Player
             _pushBehavior = GetComponent<PlayerPushBehavior>();
             _crawlBehavior = GetComponent<PlayerCrawlBehavior>();
             _gazeBehavior = GetComponent<GazeBehavior>();
+            _animationCtrl = GetComponent<PlayerAnimationController>();
 
 #if ENABLE_INPUT_SYSTEM
             _playerInput = GetComponent<PlayerInput>();
@@ -171,6 +175,26 @@ namespace Assets.Scripts.Player
 
             bool crawlRequested = _input.ConsumeCrawlRequest();
             bool gazeRequested = _input.ConsumeGazeRequest();
+
+            // DEBUG
+            if (gazeRequested)
+            {
+                Debug.Log(
+                    $"Gaze requested | " +
+                    $"CanGaze: {CanGaze} | " +
+                    $"CanDoGaze: {_gazeBehavior.CanDoGaze} | " +
+                    $"IsGazing: {IsGazing} | " +
+                    $"IsGazeAnimating: {IsGazeAnimating} | " +
+                    $"Grounded: {Grounded} | " +
+                    $"Pushing: {IsPushing} | " +
+                    $"Sprinting: {_input.sprint} | " +
+                    $"Crawling: {_crawlBehavior.IsCrawling}");
+
+                if (CanGaze)
+                {
+                    _gazeBehavior.TryActivate();
+                }
+            }
 
             if (IsPushing)
             {
@@ -282,6 +306,15 @@ namespace Assets.Scripts.Player
             float targetSpeed = _input.sprint
                 ? SprintSpeed
                 : MoveSpeed;
+
+            if (IsGazeAnimating)
+            {
+                _speed = 0f;
+                _controller.Move(
+                    Vector3.up * _verticalVelocity * Time.deltaTime);
+
+                return;
+            }
 
             if (IsCrawling)
                 targetSpeed = MoveSpeed * _crawlBehavior.SpeedMultiplier;
