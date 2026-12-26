@@ -85,8 +85,11 @@ Material:
     m_Floats:
     - _NormalStrength: 1
     - _OriginalMetallic: 0
+    - _OriginalMetallicStrength: 0.75
+    - _OriginalNonmetalMatte: 0.82
     - _OriginalNormalStrength: 1
     - _OriginalOcclusion: 1
+    - _OriginalRoughnessStrength: 1.5
     - _OriginalSmoothness: 0.5
     - _QueueControl: 0
     - _QueueOffset: 0
