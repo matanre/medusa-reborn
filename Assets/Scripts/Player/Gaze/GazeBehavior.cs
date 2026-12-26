@@ -65,22 +65,14 @@ namespace Assets.Scripts.Player
         // Called by the Gaze animation event
         public void DoGaze()
         {
-            Debug.Log(
-                $"DoGaze: IsActivated={IsActivated}, " +
-                $"EffectActive={_isGazeEffectActive}");
-
             if (!IsActivated || _isGazeEffectActive)
             {
                 Debug.LogWarning("DoGaze rejected!");
                 return;
             }
 
-            PetrifiedObject = null;
-
-            if (TryPetrify(petrifyStrategy, out var petrified))
-            {
-                PetrifiedObject = petrified;
-            }
+            TryPetrify(petrifyStrategy, out Petrifyable petrified);
+            PetrifiedObject = petrified;
 
             NotifyGazeEffect(PetrifiedObject);
         }
@@ -252,8 +244,6 @@ namespace Assets.Scripts.Player
 
         private void NotifyGazeCompleted()
         {
-            Debug.Log($"Notify Gaze Complete");
-
             _isGazeEffectActive = false;
             IsActivated = false;
             onGazeCompleted.Invoke();
