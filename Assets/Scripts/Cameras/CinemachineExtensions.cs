@@ -11,7 +11,7 @@ namespace Assets.Scripts.Cameras
             float camHoldDuration,
             float timeoutInSeconds,
             bool switchBackToPrevCam = true,
-            int activePriority = 20,
+            int activePriority = 15,
             int inactivePriority = 0)
         {
             CinemachineCamera previousCamera = brain.SwitchCameraPriority(targetCamera, activePriority, inactivePriority);

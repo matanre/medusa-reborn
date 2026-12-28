@@ -115,18 +115,18 @@ namespace Assets.Scripts.Interactables
 
             if (other.gameObject.layer == LayerMask.NameToLayer("Pushables"))
             {
-                Debug.Log("pushable detected");
+                //Debug.Log("pushable detected");
                 Vector3 center = other.bounds.center;
                 center.y = other.bounds.min.y;
 
                 // check the BOTTOM center of thep ushable object against the Switch's trigger zone
                 var distance = triggerZone.ClosestPoint(center).DistanceTo(center);
                 
-                Debug.Log($"pushable bottom center: {center} || distance to switch: {distance}");
+                //Debug.Log($"pushable bottom center: {center} || distance to switch: {distance}");
 
                 if (distance <= 0.1)
                 {
-                    Debug.Log("pushable switch success!");
+                    //Debug.Log("pushable switch success!");
                     return true;
                 }
             }

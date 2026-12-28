@@ -13,6 +13,7 @@ namespace Assets.Scripts.Cameras
     [RequireComponent(typeof(GizmoIndicator))]
     public class CameraZone : MonoBehaviour
     {
+        [SerializeField] private CinemachineBrain brain;
         [SerializeField] private CinemachineCamera zoneCamera;
         [SerializeField] private CinemachineCamera defaultCamera;
 
@@ -26,6 +27,15 @@ namespace Assets.Scripts.Cameras
             GetComponent<BoxCollider>().isTrigger = true;
         }
 
+        private void Awake()
+        {
+            if (brain == null)
+            {
+                var mainCam = GameObject.Find("Main Camera");
+                brain = mainCam.GetComponent<CinemachineBrain>();
+            }
+        }
+
         private void OnTriggerEnter(Collider other)
         {
             if (zoneType == CamZoneType.OnlyExit)
@@ -34,6 +44,16 @@ namespace Assets.Scripts.Cameras
             if (!other.CompareTag("Player"))
                 return;
 
+            var activeCam = brain.ActiveVirtualCamera as CinemachineCamera;
+            if (activeCam != defaultCamera)
+            {
+                Debug.LogWarning(
+                    $"{name}: about to switch from camera {activeCam.name} to {zoneCamera.name}," +
+                    $"\n but the default camera is set to {defaultCamera.name}.");
+            }
+
+            activeCam.Priority = inactivePriority;
+            defaultCamera.Priority = inactivePriority;
             zoneCamera.Priority = activePriority;
         }
 
