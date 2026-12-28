@@ -47,9 +47,9 @@ namespace Assets.Scripts.Cameras
             var activeCam = brain.ActiveVirtualCamera as CinemachineCamera;
             if (activeCam != defaultCamera)
             {
-                Debug.LogWarning(
-                    $"{name}: about to switch from camera {activeCam.name} to {zoneCamera.name}," +
-                    $"\n but the default camera is set to {defaultCamera.name}.");
+                //Debug.LogWarning(
+                //    $"{name}: about to switch from camera {activeCam.name} to {zoneCamera.name}," +
+                //    $"\n but the default camera is set to {defaultCamera.name}.");
             }
 
             activeCam.Priority = inactivePriority;
