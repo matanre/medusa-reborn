@@ -1,3 +1,4 @@
+using Assets.Scripts.Enemies;
 using UnityEngine;
 
 public enum AlertStage
