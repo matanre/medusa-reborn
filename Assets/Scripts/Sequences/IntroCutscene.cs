@@ -1,4 +1,4 @@
-namespace Assets.Scripts.Cameras
+namespace Assets.Scripts.Sequences
 {
     using System.Collections;
     using Assets.Scripts.Player;

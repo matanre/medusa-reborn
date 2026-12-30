@@ -1,4 +1,5 @@
 
+using System;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -93,21 +94,22 @@ namespace Assets.Scripts.Player
         public float MotionSpeed { get; private set; }
         public bool IsJumping { get; private set; }
         public bool IsFreeFalling { get; private set; }
+        public bool IsDead { get; private set; }
 
-
-        public bool IsPushing => _pushBehavior != null &&
+        public bool IsPushing => _pushBehavior != null && !IsDead &&
             _pushBehavior.isActiveAndEnabled && _pushBehavior.IsPushing;
 
-        public bool CanPush => Grounded && !IsCrawling && !_input.sprint;
+        public bool CanPush => Grounded && !IsDead && !IsCrawling && !_input.sprint;
 
         public bool IsCrawling => _crawlBehavior != null &&
-            _crawlBehavior.IsCrawling;
+            !IsDead && _crawlBehavior.IsCrawling;
 
-        public bool CanCrawl => Grounded && !IsPushing && !_input.sprint;
+        public bool CanCrawl => !IsDead && Grounded && !IsPushing && !_input.sprint;
 
-        public bool IsGazeAnimating => IsGazing || _animationCtrl.IsGazeAnimating;
-        public bool IsGazing => _gazeBehavior != null && _gazeBehavior.IsActivated;
+        public bool IsGazeAnimating => !IsDead && (IsGazing || _animationCtrl.IsGazeAnimating);
+        public bool IsGazing => !IsDead && _gazeBehavior != null && _gazeBehavior.IsActivated ;
         public bool CanGaze =>
+            !IsDead &&
             Grounded &&
             !IsGazeAnimating &&
             _gazeBehavior != null &&
@@ -115,6 +117,8 @@ namespace Assets.Scripts.Player
             !_input.sprint &&
             !IsCrawling &&
             !IsPushing;
+
+        
 
 #if ENABLE_INPUT_SYSTEM
         private PlayerInput _playerInput;
@@ -488,6 +492,16 @@ namespace Assets.Scripts.Player
                 ),
                 GroundedRadius
             );
+        }
+
+        internal void SetDead(bool isDead)
+        {
+            IsDead = isDead;
+
+            if (isDead)
+                _playerInput.DeactivateInput();
+            else
+                _playerInput.ActivateInput();
         }
     }
 }

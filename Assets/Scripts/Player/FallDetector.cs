@@ -1,5 +1,4 @@
 using System;
-using Assets.Scripts.Checkpoints;
 using UnityEngine;
 
 namespace Assets.Scripts.Player

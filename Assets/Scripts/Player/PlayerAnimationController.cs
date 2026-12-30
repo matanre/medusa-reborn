@@ -25,6 +25,7 @@ namespace Assets.Scripts.Player
         private int _animIDPushing;
         private int _animIDCrawling;
         private int _animIDStoneGaze;
+        private int _animIDDead;
 
         public bool IsGazeAnimating => _animator.GetCurrentAnimatorStateInfo(0).IsTag("Gaze") ||
                                       (_animator.IsInTransition(0) && _animator.GetNextAnimatorStateInfo(0).IsTag("Gaze"));
@@ -47,6 +48,7 @@ namespace Assets.Scripts.Player
             _animIDPushing = Animator.StringToHash("Pushing");
             _animIDCrawling = Animator.StringToHash("Crawling");
             _animIDStoneGaze = Animator.StringToHash("Gazing");
+            _animIDDead = Animator.StringToHash("Dead");
         }
 
         [Header("Push Animation")]
@@ -63,6 +65,18 @@ namespace Assets.Scripts.Player
             }
             progress = state.normalizedTime;
             return state.fullPathHash == hash;
+        }
+
+        public void OnDeath()
+        {
+            _animator.SetBool(_animIDDead, true);
+            _controller.SetDead(true);
+        }
+
+        public void OnRevive()
+        {
+            _animator.SetBool(_animIDDead, false);
+            _controller.SetDead(false);
         }
 
         private void LateUpdate()

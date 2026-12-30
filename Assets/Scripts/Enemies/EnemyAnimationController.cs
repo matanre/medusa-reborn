@@ -15,17 +15,20 @@ namespace Assets.Scripts.Enemies
 
         private Animator _animator;
         private EnemyNavigation _navigation;
-
+        private EnemyAttackBehavior _attack;
         private int _animIDSpeed;
         private int _animIDMotionSpeed;
+        private int _animIDAttack;
 
         private void Awake()
         {
             _animator = GetComponent<Animator>();
             _navigation = GetComponent<EnemyNavigation>();
+            _attack = GetComponent<EnemyAttackBehavior>();
 
             _animIDSpeed = Animator.StringToHash("Speed");
             _animIDMotionSpeed = Animator.StringToHash("MotionSpeed");
+            _animIDAttack = Animator.StringToHash("Attack");
         }
 
         private void Start()
@@ -51,6 +54,26 @@ namespace Assets.Scripts.Enemies
 
             //float motionSpeed = _navigation.MaxSpeed;
             //_animator.SetFloat(_animIDMotionSpeed, motionSpeed);
+        }
+
+        public void PlayAttack()
+        {
+            _animator.SetTrigger(_animIDAttack);
+        }
+
+        public void AnimSwirlAttackImpact() // Animation event
+        {
+            _attack.DoAttack();
+        }
+
+        public void AnimSwirlAttackCompleted() // Animation event
+        {
+            _attack.CompleteAttack();
+        }
+
+        public void CancelAttack()
+        {
+            _animator.ResetTrigger(_animIDAttack);
         }
     }
 }
