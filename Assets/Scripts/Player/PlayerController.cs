@@ -175,6 +175,8 @@ namespace Assets.Scripts.Player
 
         void Update()
         {
+            if (IsDead) return;
+
             GroundedCheck();
 
             bool crawlRequested = _input.ConsumeCrawlRequest();
@@ -231,6 +233,16 @@ namespace Assets.Scripts.Player
 
             JumpAndGravity();
             Move();
+        }
+
+        public void Die()
+        {
+            SetDead(true);
+        }
+
+        public void Revive()
+        {
+            SetDead(false);
         }
 
         private void GroundedCheck()
@@ -494,14 +506,35 @@ namespace Assets.Scripts.Player
             );
         }
 
+
         internal void SetDead(bool isDead)
         {
             IsDead = isDead;
 
             if (isDead)
+            {
+                RemainStationary();
+
                 _playerInput.DeactivateInput();
+            }
             else
+            {
+                _targetRotation = transform.eulerAngles.y;
                 _playerInput.ActivateInput();
+            }
+        }
+
+        private void RemainStationary()
+        {
+            _speed = 0f;
+            _verticalVelocity = 0f;
+            _rotationVelocity = 0f;
+
+            TargetSpeed = 0f;
+            MotionSpeed = 1f;
+
+            IsJumping = false;
+            IsFreeFalling = false;
         }
     }
 }

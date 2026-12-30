@@ -16,7 +16,7 @@ namespace Assets.Scripts.Editor
 
         public static Vector3 GetViewArcLeftBoundary(this EnemySight sight)
         {
-            Transform sightTransform = sight.FoV.Transform;
+            Transform sightTransform = sight.FoV.ViewOrigin;
             return Quaternion.AngleAxis(-sight.FoV.Angle / 2f, sightTransform.up) * sightTransform.forward;
         }
 
@@ -38,7 +38,7 @@ namespace Assets.Scripts.Editor
 
                 // Access data directly from EnemySight component
                 EnemySight sight = enemy.sight;
-                Transform sightTransform = sight.FoV.Transform;
+                Transform sightTransform = sight.FoV.ViewOrigin;
                 Vector3 fovOriginPosition = sight.FoV.Position;
 
                 Handles.color = new Color(c.r, c.g, c.b, 0.15f);

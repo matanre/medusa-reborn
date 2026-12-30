@@ -11,7 +11,7 @@ namespace Assets.Scripts.Enemies
 
         public float Angle => horizontalAngle;
         public float Distance => radius;
-        public Transform Transform => viewOrigin;
+        public Transform ViewOrigin => viewOrigin;
         public Vector3 Forward => viewOrigin.forward;
         public Vector3 Position => viewOrigin.position;
     }

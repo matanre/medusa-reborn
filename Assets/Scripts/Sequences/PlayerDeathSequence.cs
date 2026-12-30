@@ -4,6 +4,7 @@ using Unity.Cinemachine;
 using Assets.Scripts.Player;
 using System.Collections;
 using Assets.Scripts.Cameras;
+using System;
 
 namespace Assets.Scripts.Sequences
 {
@@ -16,7 +17,8 @@ namespace Assets.Scripts.Sequences
         [SerializeField] private CheckpointManager checkpointMgr;
         
         private PlayerAnimationController _playerAnimation;
-        private PlayerInputs _playerInput;
+        private PlayerController _playerController;
+        private Coroutine _deathRoutine;
 
         private void Awake()
         {
@@ -26,34 +28,40 @@ namespace Assets.Scripts.Sequences
                 return;
             }
 
-            _playerAnimation = player.GetComponentInChildren<PlayerAnimationController>();
-            _playerInput = player.GetComponentInChildren<PlayerInputs>();
+            _playerAnimation = player.GetComponent<PlayerAnimationController>();
+            _playerController = player.GetComponent<PlayerController>();
         }
 
         public void Play()
         {
-            // TODO: Death Sound (Here) + Hit Sound (OnPlayerHit)
-            // TODO: Disable player input.
-            // TODO: Play death animation.
-            // TODO: Play death camera sequence.
+            if (_deathRoutine != null)
+                return;
 
-            // sub fade in and fade out time from total
-            float waitTime = cutsceneRuntimeInSeconds - checkpointMgr.blackScreenDuration * 2;
+            float waitTime = Mathf.Max(0f,
+                cutsceneRuntimeInSeconds -
+                checkpointMgr.blackScreenDuration * 2f);
 
-            StartCoroutine(DeathRoutine(waitTime));
+            _deathRoutine = StartCoroutine(DeathRoutine(waitTime));
         }
 
         private IEnumerator DeathRoutine(float holdDuration)
         {
-            // play death animation
             _playerAnimation.OnDeath();
+            _playerController.Die();
 
-            // blend into death cam - TODO: check that blends BACK to correct cam
-            yield return mainCamera.WaitForCamera(deathCamera, holdDuration, cutsceneRuntimeInSeconds);
+            yield return mainCamera.WaitForCamera(
+                deathCamera,
+                holdDuration,
+                cutsceneRuntimeInSeconds);
 
             checkpointMgr.Respawn();
 
-            _playerAnimation.OnRevive();
+            if (checkpointMgr.IsRespawning)
+            {
+                yield return new WaitUntil(() => !checkpointMgr.IsRespawning);
+            }
+
+            _deathRoutine = null;
         }
     }
 }

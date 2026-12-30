@@ -70,13 +70,11 @@ namespace Assets.Scripts.Player
         public void OnDeath()
         {
             _animator.SetBool(_animIDDead, true);
-            _controller.SetDead(true);
         }
 
         public void OnRevive()
         {
             _animator.SetBool(_animIDDead, false);
-            _controller.SetDead(false);
         }
 
         private void LateUpdate()

@@ -244,13 +244,14 @@ namespace Assets.Scripts.Enemies
 
         private bool IsTargetInAttackRange()
         {
-            return _target != null &&
-                   Vector3.Distance(
-                       transform.position,
-                       _target.position) <= attackRange
-                   && _sight.CanSeePlayer(
-                       out Transform visiblePlayer)
-                   && visiblePlayer == _target;
+            if (_target == null)
+                return false;
+
+            float distance = Vector3.Distance(
+                transform.position,
+                _target.position);
+
+            return distance <= attackRange;
         }
 
         private bool ShouldLoseTarget()
@@ -279,9 +280,13 @@ namespace Assets.Scripts.Enemies
                 return;
 
             Vector3 origin = attackOrigin.position;
+            //Vector3 viewOrigin = _sight.FoV.ViewOrigin.position;
 
             Gizmos.color = Color.red;
             Gizmos.DrawWireSphere(origin, impactRadius);
+
+            Gizmos.color = Color.orange;
+            Gizmos.DrawWireSphere(transform.position, attackRange);
 
             Vector3 leftDir = Quaternion.Euler(
                 0, -impactAngle * 0.5f, 0) * transform.forward;

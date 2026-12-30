@@ -1,6 +1,7 @@
 using System.Collections;
 using Assets.Scripts.Player;
 using UnityEngine;
+using UnityEngine.Events;
 
 namespace Assets.Scripts.Checkpoints
 {
@@ -11,10 +12,19 @@ namespace Assets.Scripts.Checkpoints
         [SerializeField] private Transform startingCheckpoint;
         [SerializeField] public float blackScreenDuration = 0.3f;
 
+        [Header("Events")]
+        [Tooltip("Called after teleporting the player to the checkpoint, while the screen is still black.")]
+        [SerializeField] private UnityEvent onPlayerRespawned = new();
+
+        [Tooltip("Called after the fade-in completes, when player control can be restored.")]
+        [SerializeField] private UnityEvent onRespawnCompleted = new();
+
         private FallDetector _fallDetector;
 
         private Transform _activeCheckpoint;
         private CharacterController _characterController;
+
+        public bool IsRespawning => _isRespawning;
         private bool _isRespawning;
 
         void Awake()
@@ -55,11 +65,14 @@ namespace Assets.Scripts.Checkpoints
 
             _characterController.enabled = true;
 
+            onPlayerRespawned.Invoke();
+
             yield return new WaitForSecondsRealtime(blackScreenDuration);
 
             yield return screenFader.FadeIn();
 
             _isRespawning = false;
+            onRespawnCompleted.Invoke();
         }
 
         private void OnEnable()
