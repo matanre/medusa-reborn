@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Events;
@@ -27,7 +28,7 @@ namespace Assets.Scripts.Interactables
         #region Private Members
 
         private Rigidbody _body;
-        private BoxCollider _box;
+        private List<BoxCollider> _boxes;
         private Object _owner;
         private RigidbodyConstraints _originalConstraints;
         private float _settledTime;
@@ -43,6 +44,9 @@ namespace Assets.Scripts.Interactables
 
 
         [SerializeField] private PushMode pushMode = PushMode.Discrete;
+
+        [Header("Colliders")]
+        [SerializeField] private BoxCollider[] _boxColliders;
 
         [Header("Movement")]
         [SerializeField, Min(0.01f)]
@@ -109,7 +113,7 @@ namespace Assets.Scripts.Interactables
         public bool IsFalling => State == PushableState.Falling;
         public Vector3 Position => _body.position;
 
-        public BoxCollider PushCollider => _box;
+        public List<BoxCollider> PushColliders => _boxes;
 
         public bool IsPushLocked => _isPushLocked || _isPermanentlyLocked;
 
@@ -125,16 +129,24 @@ namespace Assets.Scripts.Interactables
         void Awake()
         {
             _body = GetComponent<Rigidbody>();
-            _box = GetComponentsInChildren<BoxCollider>(true).FirstOrDefault(box => box.CompareTag("Pushable"));
             _originalConstraints = _body.constraints;
             _body.isKinematic = true;
             _body.useGravity = false;
             _body.interpolation = RigidbodyInterpolation.None;
             State = PushableState.Idle;
 
-            if (_box == null)
+            if (_boxColliders == null || _boxColliders.Length == 0)
             {
-                Debug.LogError("Pushable requires a BoxCollider tagged Pushable.", this);
+                _boxes = GetComponentsInChildren<BoxCollider>(true).Where(box => box.CompareTag("Pushable")).ToList();
+            }
+            else
+            {
+                _boxes = _boxColliders.ToList();
+            }
+            
+            if (_boxes == null)
+            {
+                Debug.LogError("Pushable requires at least one BoxCollider with tag = \"Pushable\".", this);
                 enabled = false;
             }
         }
@@ -272,7 +284,7 @@ namespace Assets.Scripts.Interactables
 
         private bool HasGroundSupport()
         {
-            Bounds bounds = _box.bounds;
+            Bounds bounds = _boxes[0].bounds;
 
             float inset = supportInset;
             const float probeHeight = 0.02f;
@@ -309,43 +321,80 @@ namespace Assets.Scripts.Interactables
         }
 
         private bool IsPathClear(Vector3 direction, float distance,
-            Transform player, LayerMask obstacleLayers)
+          Transform player, LayerMask obstacleLayers)
         {
-            Vector3 scale = _box.transform.lossyScale;
-            Vector3 half = Vector3.Scale(_box.size * 0.5f,
-                new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
-            half = Vector3.Max(half - Vector3.one * clearance, Vector3.one * 0.001f);
-            Vector3 center = _box.transform.TransformPoint(_box.center);
-            Quaternion rotation = _box.transform.rotation;
+            foreach (BoxCollider box in _boxes)
+            {
+                if (box == null || !box.enabled ||
+                    !box.gameObject.activeInHierarchy || box.isTrigger)
+                    continue;
+
+                if (!IsBoxPathClear(box, direction, distance,
+                        player, obstacleLayers))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private bool IsBoxPathClear(BoxCollider box, Vector3 direction, float distance, 
+                                    Transform player, LayerMask obstacleLayers)
+        {
+            Vector3 scale = box.transform.lossyScale;
+
+            Vector3 half = Vector3.Scale(box.size * 0.5f,
+                new Vector3(
+                    Mathf.Abs(scale.x),
+                    Mathf.Abs(scale.y),
+                    Mathf.Abs(scale.z)));
+
+            half = Vector3.Max(
+                half - Vector3.one * clearance,
+                Vector3.one * 0.001f);
+
+            Vector3 center = box.transform.TransformPoint(box.center);
+            Quaternion rotation = box.transform.rotation;
 
             CacheDebugCast(center, half, direction, rotation, distance);
 
-            foreach (RaycastHit hit in Physics.BoxCastAll(center, half, direction,
-                         rotation, distance, obstacleLayers, QueryTriggerInteraction.Ignore))
+            foreach (RaycastHit hit in Physics.BoxCastAll(
+                center, half, direction, rotation, distance,
+                obstacleLayers, QueryTriggerInteraction.Ignore))
             {
-                if (hit.collider.attachedRigidbody == _body || hit.transform.IsChildOf(player)) continue;
+                if (hit.collider.attachedRigidbody == _body ||
+                    hit.transform.IsChildOf(player))
+                    continue;
 
-                Debug.LogWarning($"BLOCK PATH BLOCKED: {hit.collider.name} | " +
-                                 $"Layer: {LayerMask.LayerToName(hit.collider.gameObject.layer)} | " +
-                                 $"Distance: {hit.distance:F3} | " +
-                                 $"Requested: {distance:F3}",
-                                 hit.collider);
+                Debug.LogWarning(
+                    $"BLOCK PATH BLOCKED: {hit.collider.name} | " +
+                    $"Casting Box: {box.name} | " +
+                    $"Layer: {LayerMask.LayerToName(hit.collider.gameObject.layer)} | " +
+                    $"Distance: {hit.distance:F3} | " +
+                    $"Requested: {distance:F3}",
+                    hit.collider);
 
                 _debugCastBlocked = true;
 
                 return false;
             }
 
-            foreach (Collider hit in Physics.OverlapBox(center + direction * distance, half,
-                         rotation, obstacleLayers, QueryTriggerInteraction.Ignore))
+            foreach (Collider hit in Physics.OverlapBox(
+                center + direction * distance, half,
+                rotation, obstacleLayers, QueryTriggerInteraction.Ignore))
             {
-                if (hit.attachedRigidbody == _body || hit.transform.IsChildOf(player)) continue;
+                if (hit.attachedRigidbody == _body ||
+                    hit.transform.IsChildOf(player))
+                    continue;
 
-                Debug.LogWarning($"BLOCK DESTINATION BLOCKED: {hit.name}", hit);
+                Debug.LogWarning(
+                    $"BLOCK DESTINATION BLOCKED: {hit.name} | " +
+                    $"Casting Box: {box.name}", hit);
+
                 _debugCastBlocked = true;
 
                 return false;
             }
+
             return true;
         }
 

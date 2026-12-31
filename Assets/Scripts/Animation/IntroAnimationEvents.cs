@@ -1,4 +1,4 @@
-using Assets.Scripts.Cameras;
+using Assets.Scripts.Sequences;
 using UnityEngine;
 
 namespace Assets.Scripts.Animation

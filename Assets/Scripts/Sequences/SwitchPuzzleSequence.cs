@@ -1,10 +1,11 @@
 using System.Collections;
+using Assets.Scripts.Cameras;
 using Assets.Scripts.Interactables;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-namespace Assets.Scripts.Cameras
+namespace Assets.Scripts.Sequences
 {
     public class SwitchPuzzleSequence : MonoBehaviour
     {

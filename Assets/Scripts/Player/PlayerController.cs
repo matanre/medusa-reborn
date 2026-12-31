@@ -1,4 +1,5 @@
 
+using System;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -93,21 +94,22 @@ namespace Assets.Scripts.Player
         public float MotionSpeed { get; private set; }
         public bool IsJumping { get; private set; }
         public bool IsFreeFalling { get; private set; }
+        public bool IsDead { get; private set; }
 
-
-        public bool IsPushing => _pushBehavior != null &&
+        public bool IsPushing => _pushBehavior != null && !IsDead &&
             _pushBehavior.isActiveAndEnabled && _pushBehavior.IsPushing;
 
-        public bool CanPush => Grounded && !IsCrawling && !_input.sprint;
+        public bool CanPush => Grounded && !IsDead && !IsCrawling && !_input.sprint;
 
         public bool IsCrawling => _crawlBehavior != null &&
-            _crawlBehavior.IsCrawling;
+            !IsDead && _crawlBehavior.IsCrawling;
 
-        public bool CanCrawl => Grounded && !IsPushing && !_input.sprint;
+        public bool CanCrawl => !IsDead && Grounded && !IsPushing && !_input.sprint;
 
-        public bool IsGazeAnimating => IsGazing || _animationCtrl.IsGazeAnimating;
-        public bool IsGazing => _gazeBehavior != null && _gazeBehavior.IsActivated;
+        public bool IsGazeAnimating => !IsDead && (IsGazing || _animationCtrl.IsGazeAnimating);
+        public bool IsGazing => !IsDead && _gazeBehavior != null && _gazeBehavior.IsActivated ;
         public bool CanGaze =>
+            !IsDead &&
             Grounded &&
             !IsGazeAnimating &&
             _gazeBehavior != null &&
@@ -115,6 +117,8 @@ namespace Assets.Scripts.Player
             !_input.sprint &&
             !IsCrawling &&
             !IsPushing;
+
+        
 
 #if ENABLE_INPUT_SYSTEM
         private PlayerInput _playerInput;
@@ -171,6 +175,8 @@ namespace Assets.Scripts.Player
 
         void Update()
         {
+            if (IsDead) return;
+
             GroundedCheck();
 
             bool crawlRequested = _input.ConsumeCrawlRequest();
@@ -227,6 +233,16 @@ namespace Assets.Scripts.Player
 
             JumpAndGravity();
             Move();
+        }
+
+        public void Die()
+        {
+            SetDead(true);
+        }
+
+        public void Revive()
+        {
+            SetDead(false);
         }
 
         private void GroundedCheck()
@@ -488,6 +504,37 @@ namespace Assets.Scripts.Player
                 ),
                 GroundedRadius
             );
+        }
+
+
+        internal void SetDead(bool isDead)
+        {
+            IsDead = isDead;
+
+            if (isDead)
+            {
+                RemainStationary();
+
+                _playerInput.DeactivateInput();
+            }
+            else
+            {
+                _targetRotation = transform.eulerAngles.y;
+                _playerInput.ActivateInput();
+            }
+        }
+
+        private void RemainStationary()
+        {
+            _speed = 0f;
+            _verticalVelocity = 0f;
+            _rotationVelocity = 0f;
+
+            TargetSpeed = 0f;
+            MotionSpeed = 1f;
+
+            IsJumping = false;
+            IsFreeFalling = false;
         }
     }
 }
