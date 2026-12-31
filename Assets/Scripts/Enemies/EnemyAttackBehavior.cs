@@ -10,7 +10,8 @@ namespace Assets.Scripts.Enemies
         {
             Patrol,
             Chase,
-            Attack
+            Attack,
+            Victory
         }
 
         [Header("Attack")]
@@ -60,7 +61,7 @@ namespace Assets.Scripts.Enemies
             switch (_state)
             {
                 case EnemyState.Patrol:
-                    TickPatrol();
+                    TickDetection();
                     break;
 
                 case EnemyState.Chase:
@@ -75,16 +76,26 @@ namespace Assets.Scripts.Enemies
 
         #region State Ticks
 
-        private void TickPatrol()
+        private void TickDetection()
         {
-            if (_sight.CanSeePlayer(out Transform player))
+            if (!_sight.CanSeePlayer(out Transform player))
+                return;
+
+            _target = player;
+
+            if (IsTargetInAttackRange())
             {
-                _target = player;
+                _navigation.Stop();
+                _state = EnemyState.Attack;
+            }
+            else if (_navigation.CanChase)
+            {
                 _state = EnemyState.Chase;
-
                 _navigation.Chase(_target.position);
-
-                Debug.Log("Player detected!");
+            }
+            else
+            {
+                _target = null;
             }
         }
 
@@ -121,8 +132,16 @@ namespace Assets.Scripts.Enemies
 
             if (!IsTargetInAttackRange())
             {
-                _state = EnemyState.Chase;
-                _navigation.Chase(_target.position);
+                if (_navigation.CanChase)
+                {
+                    _state = EnemyState.Chase;
+                    _navigation.Chase(_target.position);
+                }
+                else
+                {
+                    ReturnToPatrol();
+                }
+
                 return;
             }
 

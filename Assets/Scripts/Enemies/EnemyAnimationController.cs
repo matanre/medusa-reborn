@@ -71,6 +71,16 @@ namespace Assets.Scripts.Enemies
             _attack.CompleteAttack();
         }
 
+        public void AnimSlash() // Animation event
+        {
+            _attack.DoAttack();
+        }
+
+        public void AnimSlashDone() // Animation event
+        {
+            _attack.CompleteAttack();
+        }
+
         public void CancelAttack()
         {
             _animator.ResetTrigger(_animIDAttack);

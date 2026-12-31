@@ -9,7 +9,11 @@ namespace Assets.Scripts.Enemies
         [Header("Patrol")]
         [SerializeField] private Transform[] patrolPoints;
         [SerializeField] private float waitDuration = 2f;
-
+        [SerializeField] private float patrolSpeed = 2f;
+        
+        [Header("Chase")]
+        [SerializeField] private bool canChase = true;
+        [SerializeField] private float chaseSpeed = 4.5f;
 
         [Header("Debug")]
         [SerializeField] private float debugLogInterval = 2f;
@@ -35,6 +39,7 @@ namespace Assets.Scripts.Enemies
         public bool IsMoving => Speed > 0.01f;
         public bool IsChasing => _isChasing;
         public bool CanNavigate => _agent.enabled && _agent.isOnNavMesh;
+        public bool CanChase => canChase;
 
         #endregion
 
@@ -47,6 +52,7 @@ namespace Assets.Scripts.Enemies
 
         void Start()
         {
+            _agent.speed = patrolSpeed;
             MoveToCurrentPoint();
         }
 
@@ -99,6 +105,7 @@ namespace Assets.Scripts.Enemies
         public void EnableNavigation()
         {
             _agent.enabled = true;
+            _agent.speed = patrolSpeed;
 
             if (!_agent.isOnNavMesh)
             {
@@ -137,7 +144,7 @@ namespace Assets.Scripts.Enemies
 
         public void Chase(Vector3 destination)
         {
-            if (!CanNavigate)
+            if (!CanNavigate || !CanChase)
                 return;
 
             _isChasing = true;
@@ -147,6 +154,8 @@ namespace Assets.Scripts.Enemies
 
             _agent.isStopped = false;
             _agent.SetDestination(destination);
+
+            _agent.speed = chaseSpeed;
         }
 
         public void StopChasing()
@@ -155,6 +164,7 @@ namespace Assets.Scripts.Enemies
             _isWaiting = false;
             _waitTimer = 0f;
 
+            _agent.speed = patrolSpeed;
             Resume();
         }
 
