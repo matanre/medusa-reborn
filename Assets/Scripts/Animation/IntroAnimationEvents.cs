@@ -9,7 +9,8 @@ namespace Assets.Scripts.Animation
 
         public void CompleteIntro()
         {
-            introCutscene.CompleteIntro();
+            if (introCutscene != null)
+                introCutscene.CompleteIntro();
         }
     }
 }
